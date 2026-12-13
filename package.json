@@ -2,7 +2,7 @@
   "name": "dsh-workbuddy-connect-plus",
   "displayName": "DSH WorkBuddy Connect",
   "description": "将 WorkBuddy 桌面 App 的模型接入 DeepSeek Harness（优化版：适配新版 DSH 图片接口、国内版 CN 网关 11128 处理）。npm 包名为 -plus 以避开上游占名，插件服务名仍为 dsh-workbuddy-connect。",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "Mynaniao",
   "keywords": [
     "dsh-plugin",
