@@ -1,12 +1,12 @@
-# 本地改动记录（Local Fork）
+# 改动记录（Local Fork）
 
-本仓库是 [corrinehu/dsh-workbuddy-connect](https://github.com/corrinehu/dsh-workbuddy-connect) 的**第三方本地改造版**。
+本仓库是 [corrinehu/dsh-workbuddy-connect](https://github.com/corrinehu/dsh-workbuddy-connect) 的**第三方改造版**。
 
 - 上游作者：**Corrine Hu**
 - 上游许可：**MIT**
 - 上游最后发版：**0.7.9**（2026-10-19），此后未再更新
 - 上游 GitHub 仓库：截至 2026-12-13 已不可访问（404）；npm 上的 `dsh-workbuddy-connect@0.7.9` 仍可正常安装
-- 本仓库：**不发布到 npm，不提交 DSH 插件市场**，仅作个人和小范围分发用
+- 本仓库：发布到 npm（包名 `dsh-workbuddy-connect-plus`）与 GitHub，**不提交 DSH 插件市场**（他人作品的优化版，尊重原作者）
 
 ---
 
@@ -18,6 +18,7 @@
 | `0.7.9-local.1` | 放宽版本门禁，`lib/` 一行未改 | ❌ | ❌ | ✅ |
 | `0.7.9-local.2` | + DSH 0.3 图片接口兼容 | ❌ | ✅ | ✅ |
 | **`0.7.9-local.3`** | + 国内版提示词补丁内嵌 | ✅ | ✅ | ✅ |
+| **`1.0.0`** | + 11128 处理全面升级（前缀匹配 / 18 条规则 / 中性开头自愈） | ✅✅ | ✅ | ✅ |
 
 ---
 
