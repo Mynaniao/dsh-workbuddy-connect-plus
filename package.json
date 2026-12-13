@@ -43,6 +43,7 @@
     "README.md",
     "README.en.md",
     "LICENSE",
+    "NOTICE.md",
     "THIRD_PARTY_NOTICES.txt"
   ],
   "license": "MIT",

@@ -19,13 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-LOCAL MODIFICATIONS NOTICE
-
-This distribution contains modifications made by Mynaniao to the original
-work by Corrine Hu (https://github.com/corrinehu/dsh-workbuddy-connect).
-The original copyright notice above is retained in full, as required by the MIT License.
-The modifications are released under the same MIT terms.
-See LOCAL-FORK.md for the complete list of changes.
