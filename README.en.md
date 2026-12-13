@@ -1,4 +1,32 @@
-# DSH WorkBuddy Connect
+# DSH WorkBuddy Connect Plus（优化版 / patched fork）
+
+English | [中文](./README.md)
+
+> **This is a third-party patched fork, not the upstream project.**
+> Upstream: [corrinehu/dsh-workbuddy-connect](https://github.com/corrinehu/dsh-workbuddy-connect) (MIT, © corrinehu) — **the upstream repository is no longer reachable (404)**; this fork continues from `0.7.9`.
+> Fork maintained by [Mynaniao](https://github.com/Mynaniao). Changes are released under MIT as well.
+> Install: `dsh plugin --profile <your-profile> add dsh-workbuddy-connect-plus`
+
+## What this fork adds
+
+| # | Change | Why |
+|---|---|---|
+| 1 | **DSH version gate relaxed** (`engines.dsh` + 9 peers unified to `>=0.2.1-rc.2 <0.4.0-0`) | Upstream pins exact versions; any DSH upgrade would silently skip the whole bundle |
+| 2 | **New image API adapted** (`imageTargetBytes`; base64 → raw-buffer conversion at the LLM boundary) | DSH 0.2.1-rc.2 changed the image payload shape; upstream crashes on any image attachment |
+| 3 | **CN-gateway 11128 mitigation** (18 rewrite rules, case-insensitive prefix matching, neutral-head self-healing, also scans `assistant` history) | The CN gateway returns `400 / code 11128` when a system prompt *starts with* a blocked phrase |
+
+**Safe by construction**: only `system` / `developer` / `assistant` message `content` is rewritten.
+`tool` messages and `tool_calls` are **never touched** — tool results and arguments must stay byte-identical.
+
+## Naming note
+
+npm package name is `dsh-workbuddy-connect-plus` (the unsuffixed name belongs to the original author).
+The **plugin service name stays `dsh-workbuddy-connect`** — it determines the `/plugins/<name>/*` route prefix,
+and `client.js` hard-codes 22 such paths. Renaming it would break the UI↔host channel.
+
+---
+
+## Upstream README (unchanged below this line)
 
 English | [中文](./README.md)
 

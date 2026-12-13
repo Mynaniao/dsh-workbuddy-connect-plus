@@ -1,6 +1,10 @@
 # Register the WorkBuddy provider without changing the profile's current
 # default model. The plugin reuses the WorkBuddy desktop app's sign-in; no
 # separate OAuth flow is started.
+#
+# 注意：这里的 name 决定宿主/前端的路由前缀（实测 /plugins/<name>/status 返回 401，
+# 换成别的名字返回 404），client.js 里 22 处 /plugins/dsh-workbuddy-connect/* 依赖它，
+# 改名会直接让界面调不通后端。所以它保持上游名字，与 npm 包名（-plus）解耦。
 - insert:
     - id: llm-workbuddy
       name: dsh-workbuddy-connect

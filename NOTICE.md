@@ -25,6 +25,18 @@ Copyright (c) 2026 Mynaniao (local modifications only)
 
 **本仓库不声称对上游代码拥有任何版权或著作权**，也不代表上游作者的立场或授权范围。
 
+## 改动参考的第三方来源
+
+以下来源**仅用于印证实测结论**，本仓库未复制其源代码：
+
+| 来源 | 许可 | 用到了什么 |
+|---|---|---|
+| [dingminhua/dsh-connect-workbuddy](https://github.com/dingminhua/dsh-connect-workbuddy) | MIT（Copyright (c) 2026 dingminhua） | `1.0.0` 的国内版 11128 处理参照了它对网关行为的实测结论：content 开头前缀匹配、大小写不敏感、补中性开头即可放行。实现（`cnRewriteOnce` / `cnHasBlockedPrefix` / `cnEnsureNeutralHead` / `cnScrubContent`）为本仓库独立编写。 |
+| [simlerick/dsh-wb400-fix](https://github.com/simlerick/dsh-wb400-fix) | MIT | 仅参考其**踩坑记录**：递归改写所有字符串会破坏 `tool_calls` 参数。本仓库据此显式排除 `tool` 角色与 `tool_calls` 字段。 |
+
+规则表中被拦截的**句子原文**（如 `You are an AI agent powered by DeepSeek Harness`）来自 DeepSeek Harness 自身的系统提示词，
+不属于上述任何项目，也不构成对第三方作品的复制。
+
 ## 授权范围
 
 - 根据 MIT 许可，任何人均可自由使用、修改、分发本仓库，包括商业用途，无需额外授权。

@@ -1,6 +1,6 @@
-# DSH WorkBuddy Connect Plus（本地优化版）
+# DSH WorkBuddy Connect Plus（优化版）
 
-> **这不是原作者的仓库，是第三方本地改造版。**
+> **这不是原作者的仓库，是第三方改造版。**
 > 上游：[corrinehu/dsh-workbuddy-connect](https://github.com/corrinehu/dsh-workbuddy-connect)（原作者 **Corrine Hu**，MIT）
 > 上游最后发版 **0.7.9**（2026-10-19）后停止更新；截至本文撰写，上游 GitHub 仓库已不可访问，npm 上的 0.7.9 仍可安装。
 > 本仓库只保留**为适配更新版 DSH 和修复实际使用问题**所需的改动，**不发布到 npm，不提交插件市场**。
@@ -14,11 +14,12 @@
 | `0.7.9-local.1` | 只放宽版本门禁（`engines.dsh` + 6 个 peer 统一为 `>=0.2.1-rc.2 <0.4.0-0`），代码一行未改 | ❌ 没有 | 仅作历史对照，**不要用** |
 | `0.7.9-local.2` | 在 local.1 基础上修 **DSH 0.3 图片请求接口不兼容**（`withLegacyImageBudget`） | ❌ 没有 | 中间态，**不要用** |
 | **`0.7.9-local.3`** | local.2 + **内嵌国内版 system 提示词补丁**（`sanitizeCnSystemMessages`，直连 CN 网关时避免 400 / code 11128） | ✅ **有** | ✅ **用这个** |
+| **`1.0.0`** | local.3 + **11128 处理全面升级**（前缀匹配 / 大小写不敏感 / 18 条规则 / 中性开头自愈 / 覆盖 assistant 历史） | ✅ **强化** | ✅ **用这个** |
 
 **一句话：直接拉 `local.3`。** 前两版只是改到今天的中间产物，留着是为了让你看清楚每一步为什么改。
 
 ```text
-版本号 = 上游版本 + 本地迭代号
+版本号 = 上游版本 + 迭代号
 0.7.9            ← 上游最后发版
 0.7.9-local.3    ← 本仓库完整版
 ```
@@ -78,19 +79,34 @@ dsh plugin --profile web add "link:$PWD"
 装好后搜一下两个标记，有就是生效了：
 
 ```powershell
-# CN 提示词补丁（local.3 才有）
+# CN 提示词补丁（1.0.0 起为强化版）
 Select-String -Path "$env:USERPROFILE\.dsh\profiles\<你的profile>\node_modules\dsh-workbuddy-connect\lib\host-heartbeat-*.js" -Pattern "sanitizeCnSystemMessages"
+
+# 11128 强化版标记（前缀匹配 + 中性开头自愈）
+Select-String -Path "$env:USERPROFILE\.dsh\profiles\<你的profile>\node_modules\dsh-workbuddy-connect\lib\host-heartbeat-*.js" -Pattern "CN_BLOCKED_RULES_V6"
 
 # 图片尺寸补丁（local.2 起）
 Select-String -Path "$env:USERPROFILE\.dsh\profiles\<你的profile>\node_modules\dsh-workbuddy-connect\lib\index.js" -Pattern "imageTargetBytes"
 ```
 
-两条都搜得到，才是完整版。只搜到 `imageTargetBytes` 说明你装的是 local.2。
+三条都搜得到，才是完整版。
+
+**1.0.0 的 11128 处理做了哪些强化**（对比 local.3）：
+
+| 维度 | local.3 | 1.0.0 |
+|---|---|---|
+| 扫描角色 | 只扫 `system` / `developer` | 增加 `assistant`（历史消息里的残留同样会触发） |
+| 匹配方式 | 整句精确匹配 | **大小写不敏感**的全局替换 |
+| 规则条数 | 4 条 | **18 条**（@ 路径段落逐句拆） |
+| 兜底 | 无 | **中性开头自愈**：命中被拦前缀就在最前面补一行 `You are a helpful assistant.` |
+
+**安全边界**：只改 `system` / `developer` / `assistant` 的 `content`，
+**绝不碰 `tool` 消息与 `tool_calls`** —— 工具返回结果和调用参数必须保持原样。
 
 ## 许可与来源
 
 - 上游代码：**MIT**，`Copyright (c) 2026 Corrine Hu`，见 [LICENSE](./LICENSE)。
-- 本地改动同样以 MIT 释出。**原版权声明保留**，本仓库不声称对上游代码拥有版权。
+- 本仓库的改动同样以 MIT 释出。**原版权声明保留**，本仓库不声称对上游代码拥有版权。
 - 本仓库**不代表上游立场**，也不保证上游未来的行为；上游若重新发版并被官方修好，建议回退到官方版本。
 - 详细改动记录见 [LOCAL-FORK.md](./LOCAL-FORK.md)。
 
@@ -274,6 +290,7 @@ dsh plugin --profile web exec dsh-workbuddy-connect doctor --provider workbuddy-
 
 - [Sliverkiss/workbuddy2api](https://github.com/Sliverkiss/workbuddy2api)（MIT）— WorkBuddy 上游协议的参照实现。
 - [franksong2702/dsh-codex-connect](https://github.com/franksong2702/dsh-codex-connect)（Apache-2.0）— DSH 插件结构与 provider 注册的参照。
+- [dingminhua/dsh-connect-workbuddy](https://github.com/dingminhua/dsh-connect-workbuddy)（MIT）— **国内版 11128 处理**的实测结论参照：网关按 content 开头做前缀匹配、大小写不敏感、补一行中性开头即可放行。本仓库未复制其源代码，仅依据其公开的实测结论重写了 `sanitizeCnSystemMessages`。
 
 ## 许可证
 
