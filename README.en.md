@@ -18,11 +18,83 @@ English | [中文](./README.md)
 **Safe by construction**: only `system` / `developer` / `assistant` message `content` is rewritten.
 `tool` messages and `tool_calls` are **never touched** — tool results and arguments must stay byte-identical.
 
+## Install
+
+[![npm](https://img.shields.io/npm/v/dsh-workbuddy-connect-plus?label=npm&color=cb3837)](https://www.npmjs.com/package/dsh-workbuddy-connect-plus)
+
+### Method 1 — npm (recommended)
+
+```powershell
+dsh plugin --profile <your-profile> add dsh-workbuddy-connect-plus
+```
+
+`<your-profile>` is usually `web` (web UI) or `desktop` (desktop app).
+
+**The Desktop app (Electron) rejects the CLI** with
+`error: profile "desktop" is managed exclusively by the Electron application`.
+Install it from **Settings → Plugins → search `dsh-workbuddy-connect-plus` → Install** instead.
+
+### Method 2 — download the tarball manually
+
+1. Open the [npm page](https://www.npmjs.com/package/dsh-workbuddy-connect-plus)
+2. Click **Download tarball** on the right (direct link:
+   `https://registry.npmjs.org/dsh-workbuddy-connect-plus/-/dsh-workbuddy-connect-plus-1.0.0.tgz`)
+3. Install from the local file:
+
+```powershell
+dsh plugin --profile <your-profile> add "file:D:/downloads/dsh-workbuddy-connect-plus-1.0.0.tgz"
+```
+
+In the Desktop app, use **Settings → Plugins → Install from local file** and pick the tarball.
+
+### Method 3 — from GitHub source (needs git)
+
+```powershell
+# pinned tag (stable)
+dsh plugin --profile <your-profile> add "github:Mynaniao/dsh-workbuddy-connect-plus#v1.0.0"
+
+# or clone and link it if you want to modify the code
+git clone https://github.com/Mynaniao/dsh-workbuddy-connect-plus.git
+cd dsh-workbuddy-connect-plus
+dsh plugin --profile <your-profile> add "link:$PWD"
+```
+
+### Which version to get
+
+| Channel | Version | Notes |
+|---|---|---|
+| **npm** | `1.0.0` (latest) | Recommended. Patches are baked in |
+| **GitHub Release** | [v1.0.0](https://github.com/Mynaniao/dsh-workbuddy-connect-plus/releases/tag/v1.0.0) | Same code as npm |
+| legacy | `0.7.9-local.3` | Historical only — **do not use** |
+
+> **About `0.0.0-stage` in the npm version list**: it is a placeholder left over from npm indexing and
+> cannot be removed (a bypass-2FA granular token is not allowed to). It does **not** affect installs —
+> `latest` points at `1.0.0`.
+
+**A full restart of DSH is required after installing** (host-side code loads only at startup).
+
+### Verify the patches are active
+
+```powershell
+# locate the installed package directory (npm installs it as -plus)
+$pkg = (Get-ChildItem "$env:USERPROFILE\.dsh\profiles\<your-profile>\node_modules" -Filter "dsh-workbuddy-connect*" -Directory)[0].FullName
+
+Select-String -Path "$pkg\lib\host-heartbeat-*.js" -Pattern "sanitizeCnSystemMessages"
+Select-String -Path "$pkg\lib\host-heartbeat-*.js" -Pattern "CN_BLOCKED_RULES_V6"
+Select-String -Path "$pkg\lib\index.js"              -Pattern "imageTargetBytes"
+```
+
+All three must match.
+
 ## Naming note
 
-npm package name is `dsh-workbuddy-connect-plus` (the unsuffixed name belongs to the original author).
-The **plugin service name stays `dsh-workbuddy-connect`** — it determines the `/plugins/<name>/*` route prefix,
-and `client.js` hard-codes 22 such paths. Renaming it would break the UI↔host channel.
+| Layer | Value | Why |
+|---|---|---|
+| **npm package name** | `dsh-workbuddy-connect-plus` | `dsh-workbuddy-connect` belongs to the original author |
+| **Plugin service name** (`cordis.patch.yml` → `name`) | `dsh-workbuddy-connect` | It determines the `/plugins/<name>/*` route prefix. Measured: `/plugins/dsh-workbuddy-connect/status` → 401 (exists), any other name → 404. `client.js` hard-codes 22 such paths — renaming breaks the UI↔host channel |
+| **Directory under the profile** | equal to the npm package name (`-plus`) | `dsh.profile.bundles` resolves **by package name** (`resolveBundleDir()` → `require.resolve.paths(packageName)`) |
+
+In short: **install with `-plus`, but the plugin still calls itself `dsh-workbuddy-connect`.** This is deliberate decoupling, not a typo.
 
 ---
 

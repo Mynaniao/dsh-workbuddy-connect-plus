@@ -3,7 +3,10 @@
 > **这不是原作者的仓库，是第三方改造版。**
 > 上游：[corrinehu/dsh-workbuddy-connect](https://github.com/corrinehu/dsh-workbuddy-connect)（原作者 **Corrine Hu**，MIT）
 > 上游最后发版 **0.7.9**（2026-10-19）后停止更新；截至本文撰写，上游 GitHub 仓库已不可访问，npm 上的 0.7.9 仍可安装。
-> 本仓库只保留**为适配更新版 DSH 和修复实际使用问题**所需的改动，**不发布到 npm，不提交插件市场**。
+> 本仓库只保留**为适配更新版 DSH 和修复实际使用问题**所需的改动。
+>
+> **npm 包名：[`dsh-workbuddy-connect-plus`](https://www.npmjs.com/package/dsh-workbuddy-connect-plus)**（带 `-plus` 是为了避开上游占名）。
+> ⚠️ 插件**服务名仍是 `dsh-workbuddy-connect`** —— 它决定 `/plugins/<name>/*` 路由前缀，改名会让界面调不通后端。详见下方「命名说明」。
 
 ## ⚠️ 先看这里：该拉哪个版本
 
@@ -16,7 +19,7 @@
 | **`0.7.9-local.3`** | local.2 + **内嵌国内版 system 提示词补丁**（`sanitizeCnSystemMessages`，直连 CN 网关时避免 400 / code 11128） | ✅ **有** | ✅ **用这个** |
 | **`1.0.0`** | local.3 + **11128 处理全面升级**（前缀匹配 / 大小写不敏感 / 18 条规则 / 中性开头自愈 / 覆盖 assistant 历史） | ✅ **强化** | ✅ **用这个** |
 
-**一句话：直接拉 `local.3`。** 前两版只是改到今天的中间产物，留着是为了让你看清楚每一步为什么改。
+**一句话：装 npm 上的 `1.0.0`。** 下面几行是历史版本的来龙去脉，留着是为了让你看清楚每一步为什么改。
 
 ```text
 版本号 = 上游版本 + 迭代号
@@ -33,60 +36,93 @@
 
 ## 安装
 
-本包**不在 npm 上**，从本仓库安装。三种方式任选：
+### 方式一：npm 装（推荐）
 
-### 方式一：下载 tgz 直接装（推荐，最简单）
-
-到 [Releases](../../releases) 下载 `dsh-workbuddy-connect-0.7.9-local.3.tgz`，然后：
+[![npm](https://img.shields.io/npm/v/dsh-workbuddy-connect-plus?label=npm&color=cb3837)](https://www.npmjs.com/package/dsh-workbuddy-connect-plus)
 
 ```powershell
-# 改成你实际下载到的路径
-dsh plugin --profile web add "file:D:/下载/dsh-workbuddy-connect-0.7.9-local.3.tgz"
-# 桌面版（Electron 管理 desktop 档案，命令行会被拒）：
-# 在 DSH 桌面端 → 设置 → 插件 → 从本地安装，选那个 tgz
+dsh plugin --profile <你的profile> add dsh-workbuddy-connect-plus
 ```
 
-### 方式二：从本仓库源码装（需要 git）
+`<你的profile>` 一般是 `web`（网页版）或 `desktop`（桌面版）。
+
+**桌面版（Electron）不能用 CLI**，会被硬拒：
+`error: profile "desktop" is managed exclusively by the Electron application`。
+桌面端请在 **设置 → 插件 → 搜索 `dsh-workbuddy-connect-plus` → 安装**。
+
+### 方式二：npm 页面直接下载 tarball
+
+不想用命令行就手动下：
+
+1. 打开 [npm 页面](https://www.npmjs.com/package/dsh-workbuddy-connect-plus)
+2. 点右侧 **「Download tarball」**（或直接访问 `https://registry.npmjs.org/dsh-workbuddy-connect-plus/-/dsh-workbuddy-connect-plus-1.0.0.tgz`）
+3. 装本地包：
 
 ```powershell
-dsh plugin --profile web add "github:Mynaniao/dsh-workbuddy-connect-plus#v0.7.9-local.3"
+dsh plugin --profile <你的profile> add "file:D:/下载/dsh-workbuddy-connect-plus-1.0.0.tgz"
 ```
 
-### 方式三：clone 下来再 link（想自己改就用这个）
+桌面版则走 **设置 → 插件 → 从本地安装**，选那个 tgz。
+
+### 方式三：从 GitHub 源码装（需要 git）
 
 ```powershell
+# 指定 tag（稳定）
+dsh plugin --profile <你的profile> add "github:Mynaniao/dsh-workbuddy-connect-plus#v1.0.0"
+
+# 或 clone 下来自己改
 git clone https://github.com/Mynaniao/dsh-workbuddy-connect-plus.git
 cd dsh-workbuddy-connect-plus
-dsh plugin --profile web add "link:$PWD"
+dsh plugin --profile <你的profile> add "link:$PWD"
 ```
 
-> ⚠️ **桌面版（desktop 档案）不能用 CLI 装**，会被硬拒：
-> `error: profile "desktop" is managed exclusively by the Electron application`。
-> 要么走桌面端界面装，要么直接改 `~/.dsh/profiles/desktop/package.json` 后 `pnpm --dir <profile> install`。
+### 版本一览
+
+| 渠道 | 版本 | 说明 |
+|---|---|---|
+| **npm** | `1.0.0`（latest） | 推荐。补丁已内嵌，装完即用 |
+| **GitHub Release** | [v1.0.0](https://github.com/Mynaniao/dsh-workbuddy-connect-plus/releases/tag/v1.0.0) | 与 npm 同一份代码 |
+| 旧版 | `0.7.9-local.3` | 仅历史对照，**不要用** |
+
+> **关于 npm 版本列表里的 `0.0.0-stage`**：那是 npm 索引期间留下的占位版本，删不掉（bypass-2FA 令牌无权删除），**不影响安装** —— `latest` 指向 `1.0.0`。
 
 装完**必须完全退出 DSH 再重开**（host 端代码只在启动时加载）。
+
+## 命名说明（重要）
+
+| 层面 | 值 | 为什么 |
+|---|---|---|
+| **npm 包名** | `dsh-workbuddy-connect-plus` | `dsh-workbuddy-connect` 属于原作者，抢不到也不能抢 |
+| **插件服务名**（`cordis.patch.yml` 的 `name`） | `dsh-workbuddy-connect` | **它决定 `/plugins/<name>/*` 路由前缀**。实测 `/plugins/dsh-workbuddy-connect/status` → 401（存在），换成别的名字 → 404。`client.js` 里有 22 处该路径，改名会让界面调不通后端 |
+| **profile 里的目录名** | 等于 npm 包名（`-plus`） | `dsh.profile.bundles` 按**包名**解析：`resolveBundleDir()` 用 `require.resolve.paths(packageName)` 找目录 |
+
+也就是说：**装的时候用 `-plus`，但插件内部仍自称 `dsh-workbuddy-connect`**。这是刻意解耦，不是笔误。
 
 ## 前置条件
 
 | 项 | 要求 |
 |---|---|
-| DSH 内核 | `0.2.1-rc.2` ~ `0.3.x`（`local.3` 在 `0.3.0-rc.1` 实测通过） |
+| DSH 内核 | `0.2.1-rc.2` ~ `0.3.x`（`1.0.0` 在桌面端 `0.2.2-rc.5` 实测通过） |
 | Node | `^22.19.0 || >=24.0.0`（桌面端自带 24.22.3） |
 | WorkBuddy | 本机已安装并登录（国内版或 WorkBuddy AI，两版可共存） |
 
 ## 验证补丁是否生效
 
-装好后搜一下两个标记，有就是生效了：
+装好后搜一下三个标记，有就是生效了（npm 安装的话目录名是 `dsh-workbuddy-connect-plus`，但**插件目录内的包名仍是 `dsh-workbuddy-connect`**，两种路径都列在下面）：
 
 ```powershell
 # CN 提示词补丁（1.0.0 起为强化版）
-Select-String -Path "$env:USERPROFILE\.dsh\profiles\<你的profile>\node_modules\dsh-workbuddy-connect\lib\host-heartbeat-*.js" -Pattern "sanitizeCnSystemMessages"
+# 先定位实际目录（npm 装的是 -plus，link/file 装的可能是旧名）
+$pkg = (Get-ChildItem "$env:USERPROFILE\.dsh\profiles\<你的profile>\node_modules" -Filter "dsh-workbuddy-connect*" -Directory)[0].FullName
+$pkg
+
+Select-String -Path "$pkg\lib\host-heartbeat-*.js" -Pattern "sanitizeCnSystemMessages"
 
 # 11128 强化版标记（前缀匹配 + 中性开头自愈）
-Select-String -Path "$env:USERPROFILE\.dsh\profiles\<你的profile>\node_modules\dsh-workbuddy-connect\lib\host-heartbeat-*.js" -Pattern "CN_BLOCKED_RULES_V6"
+Select-String -Path "$pkg\lib\host-heartbeat-*.js" -Pattern "CN_BLOCKED_RULES_V6"
 
 # 图片尺寸补丁（local.2 起）
-Select-String -Path "$env:USERPROFILE\.dsh\profiles\<你的profile>\node_modules\dsh-workbuddy-connect\lib\index.js" -Pattern "imageTargetBytes"
+Select-String -Path "$pkg\lib\index.js" -Pattern "imageTargetBytes"
 ```
 
 三条都搜得到，才是完整版。
