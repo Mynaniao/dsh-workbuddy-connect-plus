@@ -2,9 +2,11 @@
 # default model. The plugin reuses the WorkBuddy desktop app's sign-in; no
 # separate OAuth flow is started.
 #
-# 注意：这里的 name 决定宿主/前端的路由前缀（实测 /plugins/<name>/status 返回 401，
-# 换成别的名字返回 404），client.js 里 22 处 /plugins/dsh-workbuddy-connect/* 依赖它，
-# 改名会直接让界面调不通后端。所以它保持上游名字，与 npm 包名（-plus）解耦。
+# 注意：DSH 0.4 按这里的 name 作为模块名，从 profile 的 node_modules 解析并 import
+# 宿主入口（lib/index.js）。它是实际安装的 npm 包名，必须与 package.json 的 name 一致；
+# 写成旧名 dsh-workbuddy-connect 会报 ModuleNotFoundError。id 只是配置树里的行标识
+# （沿用上游的 llm-workbuddy）；/plugins/dsh-workbuddy-connect/* 是 lib/index.js 与
+# lib/client.js 里写死的自有路由，与这里的 name 无关，不要跟着改路由。
 - insert:
     - id: llm-workbuddy
-      name: dsh-workbuddy-connect
+      name: dsh-workbuddy-connect-plus

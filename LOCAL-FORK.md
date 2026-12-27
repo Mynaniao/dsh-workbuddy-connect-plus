@@ -19,6 +19,7 @@
 | `0.7.9-local.2` | + DSH 0.3 图片接口兼容 | ❌ | ✅ | ✅ |
 | **`0.7.9-local.3`** | + 国内版提示词补丁内嵌 | ✅ | ✅ | ✅ |
 | **`1.0.0`** | + 11128 处理全面升级（前缀匹配 / 18 条规则 / 中性开头自愈） | ✅✅ | ✅ | ✅ |
+| **`1.1.0`** | + DSH 0.4 兼容：门禁上限放宽到 `<0.5.0-0>`，补齐图片请求预算字段（修复带图请求 `NaN`），包身份对齐到安装包名（修复宿主/前端无法加载） | ✅✅ | ✅ | ✅（扩到 0.4.x） |
 
 ---
 
@@ -117,12 +118,75 @@ WorkBuddy **国内版网关**（`https://copilot.tencent.com/v2/chat/completions
 
 ---
 
+## 1.1.0（2026-12-27）
+
+**适配 DSH 0.4.0-rc.1。** 起因：用户升级桌面端后询问插件是否也要更新。检查发现 0.4 的门禁上限仍是 `<0.4.0-0`，且 `dsh-llm-pi-ai` 的图像预算读取多了一个必需字段。
+
+### 改了什么
+
+1. **版本门禁**（`package.json`）：`engines.dsh` 与 6 个 `@deepseek-ai/dsh-*` peerDependencies 的上限从 `<0.4.0-0` 放宽到 `<0.5.0-0`；下限保持 `>=0.2.1-rc.2`。`@deepseek-ai/cordis`、`@deepseek-ai/schemastery`、`@earendil-works/pi-ai`（`1.3.0`）等依赖不变。
+2. **图片请求预算字段**（`lib/index.js` 的 `REQUEST_IMAGE_BUDGETS`）：新增 4 个字段，与 0.4.0-rc.1 `dsh-llm-pi-ai` 自己的默认值一致：
+
+   | 字段 | 值 | 0.4 中由谁读取 |
+   |---|---|---|
+   | `requestImageBudgetCount` | `20` | `resolveImageRequestBudget`：`maxRequestImageBytes / requestImageBudgetCount / 4` 取整再 ×3 = 单图目标字节 |
+   | `maxRequestImages` | `50` | 每次请求最多携带的图片数 |
+   | `imageOffloadCountQuantum` | `10` | 卸载旧图时每轮卸载的数量 |
+   | `maxImageBytes` | `1048576` | 单图原始字节上限（0.4 从 `requestImageMaxBytes` 映射到内部的 `maxImageBytes`） |
+
+   原值 `maxRequestImageBytes: 20971520`、`requestImagePixelBudget: 4194304`、`requestImageMaxBytes: 1048576` 保留（老版本 0.2/0.3 仍用 `requestImageMaxBytes`）。缺 `requestImageBudgetCount` 时 0.4 会得到 `NaN`，导致**所有带图请求**在预算检查阶段失败。
+
+3. **包身份对齐（安装到 0.4 后才暴露的问题）**：1.0.x 及更早的产物沿用上游旧包名 `dsh-workbuddy-connect` 写死在三处"身份"位置。0.4 改为按**实际安装的包名**查找/认领后，初版 1.1.0 tgz 安装虽然 pnpm 成功，但管理器报 `application: "failed"`：
+
+   ```
+   dsh: warning: 1 entry did not activate
+   llm-workbuddy (dsh-workbuddy-connect): failed to import: ModuleNotFoundError: Cannot find package 'dsh-workbuddy-connect'
+   ```
+
+   修正为（改前备份在 `tools/backup-1.1.0/*.before-name-fix`）：
+
+   | 位置 | 旧值 | 新值 | 0.4 为什么要求 |
+   |---|---|---|---|
+   | `cordis.patch.yml` → `name` | `dsh-workbuddy-connect` | `dsh-workbuddy-connect-plus` | `dsh-client-modules` 的 `resolveMeta` 用 `locatePkgJson(loaderName, baseUrl)` 解析宿主行并 import 包入口；名字不存在即 "failed to import" |
+   | `lib/client.js`：`__ModuleLoader__.load({id})` | `dsh-workbuddy-connect` | `dsh-workbuddy-connect-plus` | 0.4 `dsh-client-modules/lib/client.js` 以安装包名为 key 建 `graphRows`，加载后校验 `factories.has(id)` |
+   | `lib/client.js`：`BUNDLE_NAME` 与 `plugins.bundle.config` 的 key | `dsh-workbuddy-connect` | `dsh-workbuddy-connect-plus`（key 用 `BUNDLE_NAME` 变量） | 该 keyed 槽 **keyed by the bundle's package name** |
+   | `package.json` → `dsh.profileName` | `dsh-workbuddy-connect` | `dsh-workbuddy-connect-plus` | 与包身份保持一致（0.4 源码未发现读取处） |
+
+   **刻意不改**：`cordis.patch.yml` 行 id `llm-workbuddy`、`lib/index.js` 内部服务名 `llm-workbuddy`、`lib/index.js`/`lib/client.js` 写死的内部 HTTP 路由前缀 `/plugins/dsh-workbuddy-connect/*`、用户设置存储键、locale 命名空间（如 `settings.workbuddy`）、`bin.js` 诊断输出里的包名标识 `dsh-workbuddy-connect`、心跳文件的 `package` 格式字段。此前 README 误称 "`cordis.patch.yml` 的 `name` 决定 `/plugins/<name>/*` 路由前缀"；实测与 0.4 源码都表明路由前缀来自插件代码里的字符串常量，与 patch `name` 无关，已在 README 更正。
+
+4. **诊断版本号**：`WORKBUDDY_CONNECT_VERSION` 从上游的 `0.7.9` 改为本包版本 `1.1.0`（`lib/host-heartbeat-SJaZ33tR.js` 与 `lib/client.js` 各一处）。它用于心跳文件 `pluginVersion`、CLI `status` 的 `version`、界面更新检查的 `currentVersion`；不改的话装好 1.1.0 仍会报自己是 0.7.9。更新检查比对的是上游 npm/GitHub 的 0.7.9，`1.1.0` 不会被误判为有更新。
+
+### 根因证据
+
+- 0.4 `dsh-llm-pi-ai/lib/index.js:1425-1437` 的 `resolveImageRequestBudget` 从 profile 读取上述字段；`:1102-1103` 在**解析用户配置**时拒绝 `maxImageBytes` / `imageTargetBytes`（提示改用 `requestImageMaxBytes` / 由内部计算）——这是针对配置源的校验，插件手写的 profile 对象需要的是内部字段名，两者不矛盾。
+- 0.4 `PiAiAdapter.current()`（`:2062-2072`）用 `createModels(this.config.auth)`，再对每个 `profile.piProvider` 调 `models.setProvider`；插件用自带 pi-ai 1.3.0 的 `createProvider` 构造的 provider 正好被 1.11.0 的 `ModelsImpl` 托管。
+- `resolveProviderAuth` 在显式给出 `apiKey` 时直接构造 `{type:"api_key", key}` 凭据返回——插件的 `resolveApiKey` 经 `INERT_AUTH` 取得 WorkBuddy 令牌，鉴权路径成立。
+
+### 验证（未发布前的本地证据）
+
+- `tools/smoke-040-pi-ai.mjs`：**14/14 通过**（含后续新增的包身份检查）。把真实 0.4.0-rc.1 `PiAiAdapter` 与插件形状的 profile（含新增字段）组合，向本机 `127.0.0.1` 的假 OpenAI-completions SSE 服务发请求：
+  - 文本流：`Hello from 0.4 smoke`，chunk 类型 `block-start/text-delta/block-end/usage/finish`；上游收到 `stream:true`、`stream_options:{include_usage:true}`、`Authorization: Bearer ...`、`model:"wb-test-model"`。
+  - 带图流：`IMAGE_OK`，上游消息 content 为 `text + text + image_url`，`image_url.url` 以 `data:image/png;base64,iVBORw0K` 开头；attachment store 收到目标 `{"width":2000,"height":1500,"maxImageBytes":786432,"imageTargetBytes":786432}`。
+  - 真实 `repo/lib/index.js` 在解包出的 0.4 宿主包下 `import` 成功，导出 90 余个符号，含 `apply` / `inject` / `WorkBuddyCatalog` / `createWorkBuddyAdapter`。
+  - 包身份契约（PASS 13）：`cordis.patch.yml` 的 `name`、客户端模块注册 id、`BUNDLE_NAME`、设置卡片 key、`dsh.profileName`、两处 `WORKBUDDY_CONNECT_VERSION` 全部等于包名 `dsh-workbuddy-connect-plus` 与版本 `1.1.0`；行 id `llm-workbuddy` 保留。
+- 语法：`node --check` 检查 `lib/index.js`、`lib/client.js`、`lib/bin.js`、`lib/host-heartbeat-SJaZ33tR.js` 均通过。
+- 离线测试环境说明（不随包发布）：从桌面端 `resources/app.asar` 解出 0.4 宿主包到 `%TEMP%\dsh040full`；插件侧 pi-ai 1.3.0 及其运行时依赖从本机 desktop profile 复制。
+- **桌面端安装实测（DSH 0.4.0-rc.1，desktop profile）**：`plugin_manager` 移除旧 `dsh-workbuddy-connect` 后安装 `file:.../build/1.1.0/dsh-workbuddy-connect-plus-1.1.0.tgz`，返回 `application: "applied"`、`warnings: []`；`list_bundles` 中 `dsh-workbuddy-connect-plus@1.1.0` 的 `rows` 为 `{rowId:"llm-workbuddy", moduleName:"dsh-workbuddy-connect-plus", entryId:"include:llm-workbuddy"}`。已安装文件与仓库逐文件 SHA256 一致（由 `tools/verify-installed-1.1.0.mjs` 核对）。运行中的宿主随即写入新心跳 `.dsh/.workbuddy-host-heartbeat.json`（`pid` 存活，`pluginVersion: 1.1.0`，`package` 格式标记仍为 `dsh-workbuddy-connect`），并刷新 `.workbuddy-catalog.json` 与 `.workbuddy-ai-catalog.json`。用已安装包的 `lib/bin.js status --json` 查国内版 `workbuddy` 与国际版 `workbuddy-ai`：均为 `signed-in`、`hostBundle: "running"`（当时额度 57 / 87）。**未做**：真实账号的一轮对话与带图对话（会消耗用户积分，需另行授权）。
+
+### 兼容性判断
+
+- 向下兼容 0.2.1-rc.2 ~ 0.3.x：只新增字段、放宽上限，没有删除或改写旧路径；老版本忽略多余字段。
+- 不升 `@earendil-works/pi-ai`：实测 1.3.0 的 provider 在 1.11.0 的 `ModelsImpl` 下可完成文本与图片流，升级会引入额外迁移面且可能破坏对 DSH 0.2/0.3 的兼容。
+
+---
+
 ## 维护说明
 
 - 本包**不含 TypeScript 源码**（上游 npm tarball 只发 `lib/` 编译产物），所有改动都是直接作用于 `lib/*.js` 的文本补丁
 - 补丁脚本（幂等，可重复执行）：
   - 图片接口：`patch-image-target.mjs`
   - CN 提示词：`patch-cn-prompt.mjs`
+- 发新版时同步两处 `WORKBUDDY_CONNECT_VERSION`（`lib/host-heartbeat-SJaZ33tR.js`、`lib/client.js`）与 `package.json` 的 `version`，并运行 `tools/verify-installed-1.1.0.mjs`（路径按版本改参数即可）与 `tools/smoke-040-pi-ai.mjs`。
 - **上游若重新发版**，先对照 `withLegacyImageBudget` 与提示词改写是否已被官方修好，再决定是否保留本补丁
 
 ## 许可

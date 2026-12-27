@@ -11,9 +11,11 @@ English | [中文](./README.md)
 
 | # | Change | Why |
 |---|---|---|
-| 1 | **DSH version gate relaxed** (`engines.dsh` + 9 peers unified to `>=0.2.1-rc.2 <0.4.0-0`) | Upstream pins exact versions; any DSH upgrade would silently skip the whole bundle |
+| 1 | **DSH version gate relaxed** (`engines.dsh` + the 6 `@deepseek-ai/dsh-*` peers unified to `>=0.2.1-rc.2 <0.5.0-0`) | Upstream pins exact versions; any DSH upgrade would silently skip the whole bundle. 1.1.0 lifts the upper bound from `<0.4.0-0` to `<0.5.0-0` (covers DSH 0.2.1-rc.2 through 0.4.x) |
 | 2 | **New image API adapted** (`imageTargetBytes`; base64 → raw-buffer conversion at the LLM boundary) | DSH 0.2.1-rc.2 changed the image payload shape; upstream crashes on any image attachment |
 | 3 | **CN-gateway 11128 mitigation** (18 rewrite rules, case-insensitive prefix matching, neutral-head self-healing, also scans `assistant` history) | The CN gateway returns `400 / code 11128` when a system prompt *starts with* a blocked phrase |
+| 4 | **DSH 0.4 image-budget profile completed** (1.1.0: `requestImageBudgetCount: 20`, `maxRequestImages: 50`, `imageOffloadCountQuantum: 10`, `maxImageBytes: 1048576`) | DSH 0.4's `resolveImageRequestBudget` reads these fields. Without `requestImageBudgetCount`, the per-image byte target evaluates to `NaN`, so any image request fails the budget check. The values match the DSH 0.4.0-rc.1 defaults |
+| 5 | **Package identity aligned for DSH 0.4** (1.1.0: `cordis.patch.yml` `name`, client module registration id, `BUNDLE_NAME`, settings bundle-config key, `dsh.profileName`, diagnostics version) | DSH 0.4 imports the host entry by the patch `name` and indexes client modules by the installed package name. The old values made 0.4 fail with `Cannot find package 'dsh-workbuddy-connect'` or refuse to claim the client module. Hard-coded HTTP routes (`/plugins/dsh-workbuddy-connect/*`) and saved preference keys stay unchanged |
 
 **Safe by construction**: only `system` / `developer` / `assistant` message `content` is rewritten.
 `tool` messages and `tool_calls` are **never touched** — tool results and arguments must stay byte-identical.
@@ -38,11 +40,11 @@ Install it from **Settings → Plugins → search `dsh-workbuddy-connect-plus` �
 
 1. Open the [npm page](https://www.npmjs.com/package/dsh-workbuddy-connect-plus)
 2. Click **Download tarball** on the right (direct link:
-   `https://registry.npmjs.org/dsh-workbuddy-connect-plus/-/dsh-workbuddy-connect-plus-1.0.0.tgz`)
+   `https://registry.npmjs.org/dsh-workbuddy-connect-plus/-/dsh-workbuddy-connect-plus-1.1.0.tgz` — valid once 1.1.0 is published; until then use the local tarball under `build/1.1.0/`)
 3. Install from the local file:
 
 ```powershell
-dsh plugin --profile <your-profile> add "file:D:/downloads/dsh-workbuddy-connect-plus-1.0.0.tgz"
+dsh plugin --profile <your-profile> add "file:D:/downloads/dsh-workbuddy-connect-plus-1.1.0.tgz"
 ```
 
 In the Desktop app, use **Settings → Plugins → Install from local file** and pick the tarball.
@@ -50,8 +52,8 @@ In the Desktop app, use **Settings → Plugins → Install from local file** and
 ### Method 3 — from GitHub source (needs git)
 
 ```powershell
-# pinned tag (stable)
-dsh plugin --profile <your-profile> add "github:Mynaniao/dsh-workbuddy-connect-plus#v1.0.0"
+# pinned tag (stable; the v1.1.0 tag becomes available after the release is published)
+dsh plugin --profile <your-profile> add "github:Mynaniao/dsh-workbuddy-connect-plus#v1.1.0"
 
 # or clone and link it if you want to modify the code
 git clone https://github.com/Mynaniao/dsh-workbuddy-connect-plus.git
@@ -63,13 +65,13 @@ dsh plugin --profile <your-profile> add "link:$PWD"
 
 | Channel | Version | Notes |
 |---|---|---|
-| **npm** | `1.0.0` (latest) | Recommended. Patches are baked in |
-| **GitHub Release** | [v1.0.0](https://github.com/Mynaniao/dsh-workbuddy-connect-plus/releases/tag/v1.0.0) | Same code as npm |
-| legacy | `0.7.9-local.3` | Historical only — **do not use** |
+| **npm** | `1.1.0` (**pending release**; becomes `latest` once published) | Recommended. Patches are baked in; DSH 0.4 compatible. Until publication, install the local tarball |
+| **GitHub Release** | `v1.1.0` (**pending release**; the link [v1.1.0](https://github.com/Mynaniao/dsh-workbuddy-connect-plus/releases/tag/v1.1.0) works after publication) | Same code as npm |
+| legacy | `1.0.0` / `0.7.9-local.3` | Historical only (version gate allows up to DSH 0.3.x) |
 
 > **About `0.0.0-stage` in the npm version list**: it is a placeholder left over from npm indexing and
 > cannot be removed (a bypass-2FA granular token is not allowed to). It does **not** affect installs —
-> `latest` points at `1.0.0`.
+> `latest` still points at `1.0.1` and will point at `1.1.0` only after the new version is published.
 
 **A full restart of DSH is required after installing** (host-side code loads only at startup).
 
@@ -82,19 +84,34 @@ $pkg = (Get-ChildItem "$env:USERPROFILE\.dsh\profiles\<your-profile>\node_module
 Select-String -Path "$pkg\lib\host-heartbeat-*.js" -Pattern "sanitizeCnSystemMessages"
 Select-String -Path "$pkg\lib\host-heartbeat-*.js" -Pattern "CN_BLOCKED_RULES_V6"
 Select-String -Path "$pkg\lib\index.js"              -Pattern "imageTargetBytes"
+Select-String -Path "$pkg\lib\index.js"              -Pattern "requestImageBudgetCount"
 ```
 
-All three must match.
+All four must match.
+
+### What changed in 1.1.0 (DSH 0.4 compatibility)
+
+- `engines.dsh` and the 6 `@deepseek-ai/dsh-*` peers now allow `<0.5.0-0` (still requiring `>=0.2.1-rc.2`). The other dependencies are unchanged.
+- **Package identity**: `cordis.patch.yml` → `name` is now the installed package name `dsh-workbuddy-connect-plus` (DSH 0.4 imports the host entry under this field; the old name failed with `Cannot find package 'dsh-workbuddy-connect'`). The client `__ModuleLoader__.load({id})`, `BUNDLE_NAME` and the settings bundle-config key follow the installed package name as well, because 0.4 indexes client modules by package name. Internal service name `llm-workbuddy`, hard-coded HTTP routes `/plugins/dsh-workbuddy-connect/*` and stored user preference keys are deliberately unchanged.
+- **Diagnostics version**: `WORKBUDDY_CONNECT_VERSION` now reports `1.1.0` instead of upstream's `0.7.9` (heartbeat file, CLI `status`, update check).
+- The adapter profile now carries the full image-request budget (`requestImageBudgetCount`, `maxRequestImages`, `imageOffloadCountQuantum`, `maxImageBytes`), so DSH 0.4's `resolveImageRequestBudget` no longer computes `NaN`. Measured on 0.4.0-rc.1 with a 4000×3000 image: `{"width":2000,"height":1500,"maxImageBytes":786432,"imageTargetBytes":786432}`.
+- The bundled `@earendil-works/pi-ai` stays at `1.3.0`; the real DSH 0.4 `PiAiAdapter` drove it successfully through the host's 1.11.0 `ModelsImpl`. The local smoke test (`tools/smoke-040-pi-ai.mjs`) passed 14/14: plain-text streaming, image streaming (`data:image/png;base64,...` reached the upstream endpoint), importing the built `lib/index.js` against the unpacked 0.4 host packages, and the static package-identity contract.
+
+Installed check on DSH 0.4.0-rc.1 (desktop profile): `plugin_manager` reported `application: "applied"` with no warnings; the running host wrote `.dsh/.workbuddy-host-heartbeat.json`; the bundled `status` CLI reported `signed-in` and `hostBundle: "running"` for both `workbuddy` (CN) and `workbuddy-ai`, and refreshed the live model catalogs. A real-account conversation (which spends WorkBuddy credits) has not been run yet.
 
 ## Naming note
 
 | Layer | Value | Why |
 |---|---|---|
 | **npm package name** | `dsh-workbuddy-connect-plus` | `dsh-workbuddy-connect` belongs to the original author |
-| **Plugin service name** (`cordis.patch.yml` → `name`) | `dsh-workbuddy-connect` | It determines the `/plugins/<name>/*` route prefix. Measured: `/plugins/dsh-workbuddy-connect/status` → 401 (exists), any other name → 404. `client.js` hard-codes 22 such paths — renaming breaks the UI↔host channel |
 | **Directory under the profile** | equal to the npm package name (`-plus`) | `dsh.profile.bundles` resolves **by package name** (`resolveBundleDir()` → `require.resolve.paths(packageName)`) |
+| **Host patch module** (`cordis.patch.yml` → `name`) | `dsh-workbuddy-connect-plus` | DSH 0.4 imports the host entry by this field. The old package name fails with `Cannot find package 'dsh-workbuddy-connect'` |
+| **Client module registration id** (`__ModuleLoader__.load({id})`), `BUNDLE_NAME`, settings bundle-config key | `dsh-workbuddy-connect-plus` | DSH 0.4 indexes client modules by the **installed package name**; a factory registered under another id is not claimed |
+| **Internal plugin service name** (exported by `lib/index.js`) | `llm-workbuddy` | Unrelated to HTTP routes |
+| **Internal HTTP route prefix** | `/plugins/dsh-workbuddy-connect/...` | Legacy string constants hard-coded in `lib/index.js` and `lib/client.js`; deliberately **not renamed**, otherwise the UI cannot reach the host |
+| **Stored user preference keys / locale namespaces** | legacy values (e.g. `settings.workbuddy`) | Deliberately **unchanged** so settings survive the upgrade |
 
-In short: **install with `-plus`, but the plugin still calls itself `dsh-workbuddy-connect`.** This is deliberate decoupling, not a typo.
+In short: **everywhere DSH looks up or claims the package, the name is `dsh-workbuddy-connect-plus`; hard-coded HTTP routes and saved preference keys keep their legacy values.** Versions up to 1.0.x wrote the old package name into the patch `name`, which only worked when the installed package had that same name. To upgrade from an older build, `remove` it first and then install 1.1.0.
 
 ---
 

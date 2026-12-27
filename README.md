@@ -6,20 +6,21 @@
 > 本仓库只保留**为适配更新版 DSH 和修复实际使用问题**所需的改动。
 >
 > **npm 包名：[`dsh-workbuddy-connect-plus`](https://www.npmjs.com/package/dsh-workbuddy-connect-plus)**（带 `-plus` 是为了避开上游占名）。
-> ⚠️ 插件**服务名仍是 `dsh-workbuddy-connect`** —— 它决定 `/plugins/<name>/*` 路由前缀，改名会让界面调不通后端。详见下方「命名说明」。
+> ⚠️ 自 **1.1.0** 起，插件以安装包名 `dsh-workbuddy-connect-plus` 注册宿主补丁与前端模块（DSH 0.4 按包名索引）；写死在代码里的内部 HTTP 路由 `/plugins/dsh-workbuddy-connect/*` 与用户设置键**保持不变**。详见下方「命名说明」。
 
 ## ⚠️ 先看这里：该拉哪个版本
 
-本仓库有三个递进版本，**只有 `local.3` 是完整版**：
+本仓库按时间递进迭代过下面这些版本，**当前推荐 `1.1.0`（已在本机桌面端 DSH 0.4.0-rc.1 安装验证，待发布到 npm / GitHub Release）**：
 
 | 版本 | 改了什么 | 有 CN 提示词修复？ | 建议 |
 |---|---|---|---|
 | `0.7.9-local.1` | 只放宽版本门禁（`engines.dsh` + 6 个 peer 统一为 `>=0.2.1-rc.2 <0.4.0-0`），代码一行未改 | ❌ 没有 | 仅作历史对照，**不要用** |
 | `0.7.9-local.2` | 在 local.1 基础上修 **DSH 0.3 图片请求接口不兼容**（`withLegacyImageBudget`） | ❌ 没有 | 中间态，**不要用** |
-| **`0.7.9-local.3`** | local.2 + **内嵌国内版 system 提示词补丁**（`sanitizeCnSystemMessages`，直连 CN 网关时避免 400 / code 11128） | ✅ **有** | ✅ **用这个** |
-| **`1.0.0`** | local.3 + **11128 处理全面升级**（前缀匹配 / 大小写不敏感 / 18 条规则 / 中性开头自愈 / 覆盖 assistant 历史） | ✅ **强化** | ✅ **用这个** |
+| `0.7.9-local.3` | local.2 + **内嵌国内版 system 提示词补丁**（`sanitizeCnSystemMessages`，直连 CN 网关时避免 400 / code 11128） | ✅ **有** | 历史版本 |
+| `1.0.0` | local.3 + **11128 处理全面升级**（前缀匹配 / 大小写不敏感 / 18 条规则 / 中性开头自愈 / 覆盖 assistant 历史） | ✅ **强化** | 历史版本（门禁最高放行到 DSH 0.3.x） |
+| **`1.1.0`** | 1.0.0 + **DSH 0.4 兼容**：门禁上限放宽到 `<0.5.0-0>`；补齐图片请求预算字段（`requestImageBudgetCount` / `maxRequestImages` / `imageOffloadCountQuantum` / `maxImageBytes`），修复带图请求预算算出 `NaN` 的问题；**包身份对齐到安装包名**（`cordis.patch.yml` 的 `name`、前端模块注册 id、`BUNDLE_NAME`、设置卡片 key），修复 0.4 下宿主/前端加载失败 | ✅ **同 1.0.0** | ✅ **用这个（待发布）** |
 
-**一句话：装 npm 上的 `1.0.0`。** 下面几行是历史版本的来龙去脉，留着是为了让你看清楚每一步为什么改。
+**一句话：用 `1.1.0`。** 它已经构建为 `build/1.1.0/dsh-workbuddy-connect-plus-1.1.0.tgz` 并通过本地 14 项冒烟测试与桌面端安装验证；**npm 与 GitHub Release 的发布尚未执行**。下面几行是历史版本的来龙去脉，留着是为了让你看清楚每一步为什么改。
 
 ```text
 版本号 = 上游版本 + 迭代号
@@ -29,10 +30,11 @@
 
 ## 为什么需要这个分支
 
-1. **上游钉死 DSH 版本**：`engines.dsh` 和 6 个 `@deepseek-ai/dsh-*` peer 都写死 `0.2.1-rc.2`，DSH 一升级（现在到 `0.3.0-rc.1`）就会被门禁判为不兼容，只能靠 `compatibility.json` 豁免，很脆。
+1. **上游钉死 DSH 版本**：`engines.dsh` 和 6 个 `@deepseek-ai/dsh-*` peer 都写死 `0.2.1-rc.2`，DSH 一升级（现在到 `0.4.0-rc.1`）就会被门禁判为不兼容，只能靠 `compatibility.json` 豁免，很脆。本仓库从 local.1 起放宽为 `>=0.2.1-rc.2 <0.4.0-0`，**1.1.0 进一步放宽到 `>=0.2.1-rc.2 <0.5.0-0`**，覆盖 0.2.1-rc.2 ~ 0.4.x。
 2. **DSH 0.3 改了图片请求接口**：`dsh-attachment-local` 的 `validateTarget` 从 0.2.x 的 `{width,height,maxBytes}` 改成 0.3.x 的 `{width,height,maxImageBytes,imageTargetBytes}`，且要求 `imageTargetBytes <= maxImageBytes`。上游的 `withLegacyImageBudget` 只处理到 0.1.x，0.3 下每次带图请求直接抛
    `AttachmentError: Image request maxImageBytes must be a positive integer.`（`INVALID_ATTACHMENT_REF`）。
 3. **国内版（CN 网关）会被提示词审查拦截**：WorkBuddy 国内版网关按句型特征检查 system 消息，命中就回 `400 / code 11128 /「请求被拦截，请重新发送」`。补丁做的是**同义改写**（不删句、不丢语义）。
+4. **DSH 0.4 的图像预算字段要补齐**：0.4.0-rc.1 的 `dsh-llm-pi-ai` 用 `resolveImageRequestBudget` 读取 profile 的 `maxRequestImageBytes` / `requestImageBudgetCount` / `maxImageBytes` / `requestImagePixelBudget`。1.0.0 的 `REQUEST_IMAGE_BUDGETS` 缺 `requestImageBudgetCount`、`maxImageBytes` 等字段，单图目标字节会算成 `NaN`（0.3 也缺这些字段，只是没有在这里暴露）。**1.1.0 按 0.4 内置默认值补齐**，带图请求恢复正常。
 
 ## 安装
 
@@ -55,11 +57,11 @@ dsh plugin --profile <你的profile> add dsh-workbuddy-connect-plus
 不想用命令行就手动下：
 
 1. 打开 [npm 页面](https://www.npmjs.com/package/dsh-workbuddy-connect-plus)
-2. 点右侧 **「Download tarball」**（或直接访问 `https://registry.npmjs.org/dsh-workbuddy-connect-plus/-/dsh-workbuddy-connect-plus-1.0.0.tgz`）
+2. 点右侧 **「Download tarball」**（1.1.0 发布后直链 `https://registry.npmjs.org/dsh-workbuddy-connect-plus/-/dsh-workbuddy-connect-plus-1.1.0.tgz` 才生效；未发布前可直接装本仓库的 `build/1.1.0/dsh-workbuddy-connect-plus-1.1.0.tgz`）
 3. 装本地包：
 
 ```powershell
-dsh plugin --profile <你的profile> add "file:D:/下载/dsh-workbuddy-connect-plus-1.0.0.tgz"
+dsh plugin --profile <你的profile> add "file:D:/下载/dsh-workbuddy-connect-plus-1.1.0.tgz"
 ```
 
 桌面版则走 **设置 → 插件 → 从本地安装**，选那个 tgz。
@@ -67,8 +69,8 @@ dsh plugin --profile <你的profile> add "file:D:/下载/dsh-workbuddy-connect-p
 ### 方式三：从 GitHub 源码装（需要 git）
 
 ```powershell
-# 指定 tag（稳定）
-dsh plugin --profile <你的profile> add "github:Mynaniao/dsh-workbuddy-connect-plus#v1.0.0"
+# 指定 tag（稳定；v1.1.0 的 tag 发布后才可用）
+dsh plugin --profile <你的profile> add "github:Mynaniao/dsh-workbuddy-connect-plus#v1.1.0"
 
 # 或 clone 下来自己改
 git clone https://github.com/Mynaniao/dsh-workbuddy-connect-plus.git
@@ -80,11 +82,11 @@ dsh plugin --profile <你的profile> add "link:$PWD"
 
 | 渠道 | 版本 | 说明 |
 |---|---|---|
-| **npm** | `1.0.0`（latest） | 推荐。补丁已内嵌，装完即用 |
-| **GitHub Release** | [v1.0.0](https://github.com/Mynaniao/dsh-workbuddy-connect-plus/releases/tag/v1.0.0) | 与 npm 同一份代码 |
-| 旧版 | `0.7.9-local.3` | 仅历史对照，**不要用** |
+| **npm** | `1.1.0`（**待发布**；发布后为 `latest`） | 推荐。补丁已内嵌，装完即用；兼容 DSH 0.4。未发布前请装本地 tgz |
+| **GitHub Release** | `v1.1.0`（**待发布**，发布后的链接为 [v1.1.0](https://github.com/Mynaniao/dsh-workbuddy-connect-plus/releases/tag/v1.1.0)） | 与 npm 同一份代码 |
+| 旧版 | `1.0.0` / `0.7.9-local.3` | 仅历史对照（门禁最高放行到 DSH 0.3.x） |
 
-> **关于 npm 版本列表里的 `0.0.0-stage`**：那是 npm 索引期间留下的占位版本，删不掉（bypass-2FA 令牌无权删除），**不影响安装** —— `latest` 指向 `1.0.0`。
+> **关于 npm 版本列表里的 `0.0.0-stage`**：那是 npm 索引期间留下的占位版本，删不掉（bypass-2FA 令牌无权删除），**不影响安装** —— `latest` 目前仍指向 `1.0.1`，发布 `1.1.0` 后才会指向它。
 
 装完**必须完全退出 DSH 再重开**（host 端代码只在启动时加载）。
 
@@ -93,22 +95,26 @@ dsh plugin --profile <你的profile> add "link:$PWD"
 | 层面 | 值 | 为什么 |
 |---|---|---|
 | **npm 包名** | `dsh-workbuddy-connect-plus` | `dsh-workbuddy-connect` 属于原作者，抢不到也不能抢 |
-| **插件服务名**（`cordis.patch.yml` 的 `name`） | `dsh-workbuddy-connect` | **它决定 `/plugins/<name>/*` 路由前缀**。实测 `/plugins/dsh-workbuddy-connect/status` → 401（存在），换成别的名字 → 404。`client.js` 里有 22 处该路径，改名会让界面调不通后端 |
 | **profile 里的目录名** | 等于 npm 包名（`-plus`） | `dsh.profile.bundles` 按**包名**解析：`resolveBundleDir()` 用 `require.resolve.paths(packageName)` 找目录 |
+| **宿主补丁模块名**（`cordis.patch.yml` → `name`） | `dsh-workbuddy-connect-plus` | DSH 0.4 按这个字段 import 宿主入口。写旧包名会报 `Cannot find package 'dsh-workbuddy-connect'` |
+| **客户端模块注册 id**（`__ModuleLoader__.load({id})`）、`BUNDLE_NAME`、设置卡片 key | `dsh-workbuddy-connect-plus` | DSH 0.4 以**安装包名**为 key 索引前端模块；页面加载后若注册 id 对不上，会被判为未认领 |
+| **插件内部服务名**（`lib/index.js` 导出） | `llm-workbuddy` | 与 HTTP 路由无关 |
+| **内部 HTTP 路由前缀** | `/plugins/dsh-workbuddy-connect/...` | 写死在 `lib/index.js` / `lib/client.js` 里的旧字符串常量，**不改**，否则界面调不通后端 |
+| **用户设置存储键 / locale 命名空间** | 旧值（如 `settings.workbuddy`） | **不改**，保住升级前的设置与偏好 |
 
-也就是说：**装的时候用 `-plus`，但插件内部仍自称 `dsh-workbuddy-connect`**。这是刻意解耦，不是笔误。
+一句话：**凡 DSH 用来查找/认领插件的地方，包名统一为 `dsh-workbuddy-connect-plus`；写死的 HTTP 路由与用户存档键保留旧值。** 1.0.x 及更早版本把补丁 `name` 写成旧包名，只在「装的就是同名旧包」时能用；从旧版升级请先 `remove` 旧包再装 1.1.0。
 
 ## 前置条件
 
 | 项 | 要求 |
 |---|---|
-| DSH 内核 | `0.2.1-rc.2` ~ `0.3.x`（`1.0.0` 在桌面端 `0.2.2-rc.5` 实测通过） |
+| DSH 内核 | `0.2.1-rc.2` ~ `0.4.x`（`1.0.0` 在桌面端 `0.2.2-rc.5` 实测通过；`1.1.0` 已在 `0.4.0-rc.1` 桌面端安装并激活，文本/图片链路由本地 0.4 真实适配器验证，真实账号对话待实测） |
 | Node | `^22.19.0 || >=24.0.0`（桌面端自带 24.22.3） |
 | WorkBuddy | 本机已安装并登录（国内版或 WorkBuddy AI，两版可共存） |
 
 ## 验证补丁是否生效
 
-装好后搜一下三个标记，有就是生效了（npm 安装的话目录名是 `dsh-workbuddy-connect-plus`，但**插件目录内的包名仍是 `dsh-workbuddy-connect`**，两种路径都列在下面）：
+装好后搜一下三个标记，有就是生效了（npm 安装的话包名与目录名都是 `dsh-workbuddy-connect-plus`；只有诊断输出与心跳格式字段里的标识仍是 `dsh-workbuddy-connect`，那是刻意保留的兼容字段）：
 
 ```powershell
 # CN 提示词补丁（1.0.0 起为强化版）
@@ -123,9 +129,12 @@ Select-String -Path "$pkg\lib\host-heartbeat-*.js" -Pattern "CN_BLOCKED_RULES_V6
 
 # 图片尺寸补丁（local.2 起）
 Select-String -Path "$pkg\lib\index.js" -Pattern "imageTargetBytes"
+
+# 0.4 图片请求预算字段（1.1.0 起，应当全部搜得到）
+Select-String -Path "$pkg\lib\index.js" -Pattern "requestImageBudgetCount"
 ```
 
-三条都搜得到，才是完整版。
+四条都搜得到，才是包含 0.4 适配的完整版。
 
 **1.0.0 的 11128 处理做了哪些强化**（对比 local.3）：
 
@@ -138,6 +147,20 @@ Select-String -Path "$pkg\lib\index.js" -Pattern "imageTargetBytes"
 
 **安全边界**：只改 `system` / `developer` / `assistant` 的 `content`，
 **绝不碰 `tool` 消息与 `tool_calls`** —— 工具返回结果和调用参数必须保持原样。
+
+### 1.1.0 改了什么（DSH 0.4 兼容）
+
+- **版本门禁**：`engines.dsh` 与 6 个 `@deepseek-ai/dsh-*` peer 的上限从 `<0.4.0-0` 放宽到 `<0.5.0-0`（下限与 cordis / schemastery 等依赖不变）。
+- **包身份对齐**（在 0.4 上安装后才暴露）：`cordis.patch.yml` 的 `name` 从旧包名改为 `dsh-workbuddy-connect-plus`（0.4 按它 import 宿主入口，旧值报 `Cannot find package 'dsh-workbuddy-connect'`）；客户端 `__ModuleLoader__.load({id})`、`BUNDLE_NAME` 与设置卡片 key 同步改为安装包名（0.4 按包名索引前端模块）。写死的 HTTP 路由 `/plugins/dsh-workbuddy-connect/*`、用户设置键、内部服务名 `llm-workbuddy` 均未动。
+- **诊断版本号**：`WORKBUDDY_CONNECT_VERSION` 从上游的 `0.7.9` 改为本包版本 `1.1.0`（心跳文件、`status` 输出、更新检查不再误报旧版）。
+- **补齐图片请求预算字段**：`REQUEST_IMAGE_BUDGETS` 在 `maxRequestImageBytes` / `requestImagePixelBudget` / `requestImageMaxBytes` 之外，新增 `requestImageBudgetCount: 20`、`maxRequestImages: 50`、`imageOffloadCountQuantum: 10`、`maxImageBytes: 1048576`，与 DSH 0.4.0-rc.1 `dsh-llm-pi-ai` 的内置默认值一致。
+  - 原因：0.4 的 `resolveImageRequestBudget` 用 `maxRequestImageBytes / requestImageBudgetCount / 4` 取整再乘 3 来算单图目标字节；1.0.0 的 profile 里没有 `requestImageBudgetCount`，会算出 `NaN`。
+  - 实测（0.4.0-rc.1，4000×3000 图）：`imageRequestTarget` 返回 `{"width":2000,"height":1500,"maxImageBytes":786432,"imageTargetBytes":786432}`，四个值都是有限数字。
+- **未改**：不升 `@earendil-works/pi-ai`（插件仍依赖 `1.3.0`，由宿主适配器经 1.11.0 的 `ModelsImpl` 驱动）；CN 提示词补丁、11128 规则、路由与界面全部未动。
+
+**本地验证**（`tools/smoke-040-pi-ai.mjs`，14 项全过）：用解包出来的真实 0.4.0-rc.1 `PiAiAdapter` 构造插件同款 adapter，向本机假 OpenAI-completions 端点发请求。文本流返回 `Hello from 0.4 smoke`；带图请求返回 `IMAGE_OK`，上游收到 `text + text + image_url`，且 `image_url.url` 为 `data:image/png;base64,...`；真实 `repo/lib/index.js` 在 0.4 宿主包下 `import` 成功并导出 `apply` / `inject` 等。另有一项「包身份契约」静态检查：补丁 `name`、客户端模块 id、`BUNDLE_NAME`、设置卡片 key、`dsh.profileName`、心跳/状态版本号全部等于包名与版本。
+
+**桌面端安装实测**（DSH 0.4.0-rc.1，desktop profile）：`plugin_manager` 报告 `application: "applied"`、无告警；心跳文件 `.dsh/.workbuddy-host-heartbeat.json` 由运行中的宿主写入并持续有效；插件自带 `status` 对国内版 `workbuddy` 与国际版 `workbuddy-ai` 均返回 `signed-in`、`hostBundle: "running"`，并刷新了实时模型目录。**尚未覆盖**真实 WorkBuddy 账号的一轮对话/带图对话（会消耗积分，未擅自动用）。
 
 ## 许可与来源
 
