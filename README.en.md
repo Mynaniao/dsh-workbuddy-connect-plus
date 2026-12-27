@@ -40,7 +40,7 @@ Install it from **Settings → Plugins → search `dsh-workbuddy-connect-plus` �
 
 1. Open the [npm page](https://www.npmjs.com/package/dsh-workbuddy-connect-plus)
 2. Click **Download tarball** on the right (direct link:
-   `https://registry.npmjs.org/dsh-workbuddy-connect-plus/-/dsh-workbuddy-connect-plus-1.1.0.tgz` — valid once 1.1.0 is published; until then use the local tarball under `build/1.1.0/`)
+   `https://registry.npmjs.org/dsh-workbuddy-connect-plus/-/dsh-workbuddy-connect-plus-1.1.0.tgz`; you can also install the local tarball under `build/1.1.0/`)
 3. Install from the local file:
 
 ```powershell
@@ -52,7 +52,7 @@ In the Desktop app, use **Settings → Plugins → Install from local file** and
 ### Method 3 — from GitHub source (needs git)
 
 ```powershell
-# pinned tag (stable; the v1.1.0 tag becomes available after the release is published)
+# pinned tag (stable)
 dsh plugin --profile <your-profile> add "github:Mynaniao/dsh-workbuddy-connect-plus#v1.1.0"
 
 # or clone and link it if you want to modify the code
@@ -65,13 +65,13 @@ dsh plugin --profile <your-profile> add "link:$PWD"
 
 | Channel | Version | Notes |
 |---|---|---|
-| **npm** | `1.1.0` (**pending release**; becomes `latest` once published) | Recommended. Patches are baked in; DSH 0.4 compatible. Until publication, install the local tarball |
-| **GitHub Release** | `v1.1.0` (**pending release**; the link [v1.1.0](https://github.com/Mynaniao/dsh-workbuddy-connect-plus/releases/tag/v1.1.0) works after publication) | Same code as npm |
+| **npm** | `1.1.0` (`latest`) | Recommended. Patches are baked in; DSH 0.4 compatible |
+| **GitHub Release** | [v1.1.0](https://github.com/Mynaniao/dsh-workbuddy-connect-plus/releases/tag/v1.1.0) | Same code as npm |
 | legacy | `1.0.0` / `0.7.9-local.3` | Historical only (version gate allows up to DSH 0.3.x) |
 
 > **About `0.0.0-stage` in the npm version list**: it is a placeholder left over from npm indexing and
 > cannot be removed (a bypass-2FA granular token is not allowed to). It does **not** affect installs —
-> `latest` still points at `1.0.1` and will point at `1.1.0` only after the new version is published.
+> `latest` now points at `1.1.0`; older versions such as `1.0.0` and `1.0.1` remain in the version list.
 
 **A full restart of DSH is required after installing** (host-side code loads only at startup).
 

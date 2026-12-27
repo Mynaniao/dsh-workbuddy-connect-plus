@@ -10,7 +10,7 @@
 
 ## ⚠️ 先看这里：该拉哪个版本
 
-本仓库按时间递进迭代过下面这些版本，**当前推荐 `1.1.0`（已在本机桌面端 DSH 0.4.0-rc.1 安装验证，待发布到 npm / GitHub Release）**：
+本仓库按时间递进迭代过下面这些版本，**当前推荐 `1.1.0`（已在本机桌面端 DSH 0.4.0-rc.1 安装验证，并已发布到 npm / GitHub Release）**：
 
 | 版本 | 改了什么 | 有 CN 提示词修复？ | 建议 |
 |---|---|---|---|
@@ -18,9 +18,9 @@
 | `0.7.9-local.2` | 在 local.1 基础上修 **DSH 0.3 图片请求接口不兼容**（`withLegacyImageBudget`） | ❌ 没有 | 中间态，**不要用** |
 | `0.7.9-local.3` | local.2 + **内嵌国内版 system 提示词补丁**（`sanitizeCnSystemMessages`，直连 CN 网关时避免 400 / code 11128） | ✅ **有** | 历史版本 |
 | `1.0.0` | local.3 + **11128 处理全面升级**（前缀匹配 / 大小写不敏感 / 18 条规则 / 中性开头自愈 / 覆盖 assistant 历史） | ✅ **强化** | 历史版本（门禁最高放行到 DSH 0.3.x） |
-| **`1.1.0`** | 1.0.0 + **DSH 0.4 兼容**：门禁上限放宽到 `<0.5.0-0>`；补齐图片请求预算字段（`requestImageBudgetCount` / `maxRequestImages` / `imageOffloadCountQuantum` / `maxImageBytes`），修复带图请求预算算出 `NaN` 的问题；**包身份对齐到安装包名**（`cordis.patch.yml` 的 `name`、前端模块注册 id、`BUNDLE_NAME`、设置卡片 key），修复 0.4 下宿主/前端加载失败 | ✅ **同 1.0.0** | ✅ **用这个（待发布）** |
+| **`1.1.0`** | 1.0.0 + **DSH 0.4 兼容**：门禁上限放宽到 `<0.5.0-0>`；补齐图片请求预算字段（`requestImageBudgetCount` / `maxRequestImages` / `imageOffloadCountQuantum` / `maxImageBytes`），修复带图请求预算算出 `NaN` 的问题；**包身份对齐到安装包名**（`cordis.patch.yml` 的 `name`、前端模块注册 id、`BUNDLE_NAME`、设置卡片 key），修复 0.4 下宿主/前端加载失败 | ✅ **同 1.0.0** | ✅ **用这个（当前 `latest`）** |
 
-**一句话：用 `1.1.0`。** 它已经构建为 `build/1.1.0/dsh-workbuddy-connect-plus-1.1.0.tgz` 并通过本地 14 项冒烟测试与桌面端安装验证；**npm 与 GitHub Release 的发布尚未执行**。下面几行是历史版本的来龙去脉，留着是为了让你看清楚每一步为什么改。
+**一句话：用 `1.1.0`。** 它已经构建为 `build/1.1.0/dsh-workbuddy-connect-plus-1.1.0.tgz`，通过本地 14 项冒烟测试与桌面端安装验证，并已发布到 npm（`latest`）与 [GitHub Release `v1.1.0`](https://github.com/Mynaniao/dsh-workbuddy-connect-plus/releases/tag/v1.1.0)。下面几行是历史版本的来龙去脉，留着是为了让你看清楚每一步为什么改。
 
 ```text
 版本号 = 上游版本 + 迭代号
@@ -57,7 +57,7 @@ dsh plugin --profile <你的profile> add dsh-workbuddy-connect-plus
 不想用命令行就手动下：
 
 1. 打开 [npm 页面](https://www.npmjs.com/package/dsh-workbuddy-connect-plus)
-2. 点右侧 **「Download tarball」**（1.1.0 发布后直链 `https://registry.npmjs.org/dsh-workbuddy-connect-plus/-/dsh-workbuddy-connect-plus-1.1.0.tgz` 才生效；未发布前可直接装本仓库的 `build/1.1.0/dsh-workbuddy-connect-plus-1.1.0.tgz`）
+2. 点右侧 **「Download tarball」**（直链：`https://registry.npmjs.org/dsh-workbuddy-connect-plus/-/dsh-workbuddy-connect-plus-1.1.0.tgz`；也可直接装本仓库的 `build/1.1.0/dsh-workbuddy-connect-plus-1.1.0.tgz`）
 3. 装本地包：
 
 ```powershell
@@ -69,7 +69,7 @@ dsh plugin --profile <你的profile> add "file:D:/下载/dsh-workbuddy-connect-p
 ### 方式三：从 GitHub 源码装（需要 git）
 
 ```powershell
-# 指定 tag（稳定；v1.1.0 的 tag 发布后才可用）
+# 指定 tag（稳定）
 dsh plugin --profile <你的profile> add "github:Mynaniao/dsh-workbuddy-connect-plus#v1.1.0"
 
 # 或 clone 下来自己改
@@ -82,11 +82,11 @@ dsh plugin --profile <你的profile> add "link:$PWD"
 
 | 渠道 | 版本 | 说明 |
 |---|---|---|
-| **npm** | `1.1.0`（**待发布**；发布后为 `latest`） | 推荐。补丁已内嵌，装完即用；兼容 DSH 0.4。未发布前请装本地 tgz |
-| **GitHub Release** | `v1.1.0`（**待发布**，发布后的链接为 [v1.1.0](https://github.com/Mynaniao/dsh-workbuddy-connect-plus/releases/tag/v1.1.0)） | 与 npm 同一份代码 |
+| **npm** | `1.1.0`（`latest`） | 推荐。补丁已内嵌，装完即用；兼容 DSH 0.4 |
+| **GitHub Release** | [v1.1.0](https://github.com/Mynaniao/dsh-workbuddy-connect-plus/releases/tag/v1.1.0) | 与 npm 同一份代码 |
 | 旧版 | `1.0.0` / `0.7.9-local.3` | 仅历史对照（门禁最高放行到 DSH 0.3.x） |
 
-> **关于 npm 版本列表里的 `0.0.0-stage`**：那是 npm 索引期间留下的占位版本，删不掉（bypass-2FA 令牌无权删除），**不影响安装** —— `latest` 目前仍指向 `1.0.1`，发布 `1.1.0` 后才会指向它。
+> **关于 npm 版本列表里的 `0.0.0-stage`**：那是 npm 索引期间留下的占位版本，删不掉（bypass-2FA 令牌无权删除），**不影响安装** —— `latest` 现在指向 `1.1.0`，`1.0.0` / `1.0.1` 等旧版本仍可在版本列表中查到。
 
 装完**必须完全退出 DSH 再重开**（host 端代码只在启动时加载）。
 

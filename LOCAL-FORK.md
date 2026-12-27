@@ -162,7 +162,7 @@ WorkBuddy **国内版网关**（`https://copilot.tencent.com/v2/chat/completions
 - 0.4 `PiAiAdapter.current()`（`:2062-2072`）用 `createModels(this.config.auth)`，再对每个 `profile.piProvider` 调 `models.setProvider`；插件用自带 pi-ai 1.3.0 的 `createProvider` 构造的 provider 正好被 1.11.0 的 `ModelsImpl` 托管。
 - `resolveProviderAuth` 在显式给出 `apiKey` 时直接构造 `{type:"api_key", key}` 凭据返回——插件的 `resolveApiKey` 经 `INERT_AUTH` 取得 WorkBuddy 令牌，鉴权路径成立。
 
-### 验证（未发布前的本地证据）
+### 验证（本地证据）
 
 - `tools/smoke-040-pi-ai.mjs`：**14/14 通过**（含后续新增的包身份检查）。把真实 0.4.0-rc.1 `PiAiAdapter` 与插件形状的 profile（含新增字段）组合，向本机 `127.0.0.1` 的假 OpenAI-completions SSE 服务发请求：
   - 文本流：`Hello from 0.4 smoke`，chunk 类型 `block-start/text-delta/block-end/usage/finish`；上游收到 `stream:true`、`stream_options:{include_usage:true}`、`Authorization: Bearer ...`、`model:"wb-test-model"`。
