@@ -10,7 +10,7 @@
 
 ## ⚠️ 先看这里：该拉哪个版本
 
-本仓库按时间递进迭代过下面这些版本，**当前推荐 `1.1.0`（已在本机桌面端 DSH 0.4.0-rc.1 安装验证，并已发布到 npm / GitHub Release）**：
+本仓库按时间递进迭代过下面这些版本，**当前推荐 `1.2.0`（已在本机桌面端 DSH 0.4.0-rc.2 安装验证，并已发布到 npm / GitHub Release）**：
 
 | 版本 | 改了什么 | 有 CN 提示词修复？ | 建议 |
 |---|---|---|---|
@@ -18,9 +18,10 @@
 | `0.7.9-local.2` | 在 local.1 基础上修 **DSH 0.3 图片请求接口不兼容**（`withLegacyImageBudget`） | ❌ 没有 | 中间态，**不要用** |
 | `0.7.9-local.3` | local.2 + **内嵌国内版 system 提示词补丁**（`sanitizeCnSystemMessages`，直连 CN 网关时避免 400 / code 11128） | ✅ **有** | 历史版本 |
 | `1.0.0` | local.3 + **11128 处理全面升级**（前缀匹配 / 大小写不敏感 / 18 条规则 / 中性开头自愈 / 覆盖 assistant 历史） | ✅ **强化** | 历史版本（门禁最高放行到 DSH 0.3.x） |
-| **`1.1.0`** | 1.0.0 + **DSH 0.4 兼容**：门禁上限放宽到 `<0.5.0-0>`；补齐图片请求预算字段（`requestImageBudgetCount` / `maxRequestImages` / `imageOffloadCountQuantum` / `maxImageBytes`），修复带图请求预算算出 `NaN` 的问题；**包身份对齐到安装包名**（`cordis.patch.yml` 的 `name`、前端模块注册 id、`BUNDLE_NAME`、设置卡片 key），修复 0.4 下宿主/前端加载失败 | ✅ **同 1.0.0** | ✅ **用这个（当前 `latest`）** |
+| `1.1.0` | 1.0.0 + **DSH 0.4 兼容**：门禁上限放宽到 `<0.5.0-0>`；补齐图片请求预算字段（`requestImageBudgetCount` / `maxRequestImages` / `imageOffloadCountQuantum` / `maxImageBytes`），修复带图请求预算算出 `NaN` 的问题；**包身份对齐到安装包名**（`cordis.patch.yml` 的 `name`、前端模块注册 id、`BUNDLE_NAME`、设置卡片 key），修复 0.4 下宿主/前端加载失败 | ✅ **同 1.0.0** | 上一版 |
+| **`1.2.0`** | 1.1.0 + **修复长会话/大上下文下 WorkBuddy 请求被上下文中间层误判为「无主」而拒绝**：本地回环中转（shim）用 `AsyncLocalStorage.snapshot()` 把发起请求的 DSH 会话上下文带过回环，上游 `fetch` 重新归属到发起会话；旧 DSH 无 `prepareHeaders` 时自动退回原路径 | ✅ **同 1.0.0** | ✅ **用这个（当前 `latest`）** |
 
-**一句话：用 `1.1.0`。** 它已经构建为 `build/1.1.0/dsh-workbuddy-connect-plus-1.1.0.tgz`，通过本地 14 项冒烟测试与桌面端安装验证，并已发布到 npm（`latest`）与 [GitHub Release `v1.1.0`](https://github.com/Mynaniao/dsh-workbuddy-connect-plus/releases/tag/v1.1.0)。下面几行是历史版本的来龙去脉，留着是为了让你看清楚每一步为什么改。
+**一句话：用 `1.2.0`。** 它已经构建为 `build/1.2.0/dsh-workbuddy-connect-plus-1.2.0.tgz`，通过本地 14 项冒烟测试、7 项上下文桥接测试与桌面端安装验证，并已发布到 npm（`latest`）与 [GitHub Release `v1.2.0`](https://github.com/Mynaniao/dsh-workbuddy-connect-plus/releases/tag/v1.2.0)。下面几行是历史版本的来龙去脉，留着是为了让你看清楚每一步为什么改。
 
 ```text
 版本号 = 上游版本 + 迭代号
@@ -57,11 +58,11 @@ dsh plugin --profile <你的profile> add dsh-workbuddy-connect-plus
 不想用命令行就手动下：
 
 1. 打开 [npm 页面](https://www.npmjs.com/package/dsh-workbuddy-connect-plus)
-2. 点右侧 **「Download tarball」**（直链：`https://registry.npmjs.org/dsh-workbuddy-connect-plus/-/dsh-workbuddy-connect-plus-1.1.0.tgz`；也可直接装本仓库的 `build/1.1.0/dsh-workbuddy-connect-plus-1.1.0.tgz`）
+2. 点右侧 **「Download tarball」**（直链：`https://registry.npmjs.org/dsh-workbuddy-connect-plus/-/dsh-workbuddy-connect-plus-1.2.0.tgz`；也可直接装本仓库的 `build/1.2.0/dsh-workbuddy-connect-plus-1.2.0.tgz`）
 3. 装本地包：
 
 ```powershell
-dsh plugin --profile <你的profile> add "file:D:/下载/dsh-workbuddy-connect-plus-1.1.0.tgz"
+dsh plugin --profile <你的profile> add "file:D:/下载/dsh-workbuddy-connect-plus-1.2.0.tgz"
 ```
 
 桌面版则走 **设置 → 插件 → 从本地安装**，选那个 tgz。
@@ -70,7 +71,7 @@ dsh plugin --profile <你的profile> add "file:D:/下载/dsh-workbuddy-connect-p
 
 ```powershell
 # 指定 tag（稳定）
-dsh plugin --profile <你的profile> add "github:Mynaniao/dsh-workbuddy-connect-plus#v1.1.0"
+dsh plugin --profile <你的profile> add "github:Mynaniao/dsh-workbuddy-connect-plus#v1.2.0"
 
 # 或 clone 下来自己改
 git clone https://github.com/Mynaniao/dsh-workbuddy-connect-plus.git
@@ -82,11 +83,11 @@ dsh plugin --profile <你的profile> add "link:$PWD"
 
 | 渠道 | 版本 | 说明 |
 |---|---|---|
-| **npm** | `1.1.0`（`latest`） | 推荐。补丁已内嵌，装完即用；兼容 DSH 0.4 |
-| **GitHub Release** | [v1.1.0](https://github.com/Mynaniao/dsh-workbuddy-connect-plus/releases/tag/v1.1.0) | 与 npm 同一份代码 |
-| 旧版 | `1.0.0` / `0.7.9-local.3` | 仅历史对照（门禁最高放行到 DSH 0.3.x） |
+| **npm** | `1.2.0`（`latest`） | 推荐。补丁已内嵌，装完即用；兼容 DSH 0.4 |
+| **GitHub Release** | [v1.2.0](https://github.com/Mynaniao/dsh-workbuddy-connect-plus/releases/tag/v1.2.0) | 与 npm 同一份代码 |
+| 旧版 | `1.1.0` / `1.0.0` / `0.7.9-local.3` | 仅历史对照 |
 
-> **关于 npm 版本列表里的 `0.0.0-stage`**：那是 npm 索引期间留下的占位版本，删不掉（bypass-2FA 令牌无权删除），**不影响安装** —— `latest` 现在指向 `1.1.0`，`1.0.0` / `1.0.1` 等旧版本仍可在版本列表中查到。
+> **关于 npm 版本列表里的 `0.0.0-stage`**：那是 npm 索引期间留下的占位版本，删不掉（bypass-2FA 令牌无权删除），**不影响安装** —— `latest` 现在指向 `1.2.0`，`1.1.0` / `1.0.0` 等旧版本仍可在版本列表中查到。
 
 装完**必须完全退出 DSH 再重开**（host 端代码只在启动时加载）。
 
@@ -102,13 +103,13 @@ dsh plugin --profile <你的profile> add "link:$PWD"
 | **内部 HTTP 路由前缀** | `/plugins/dsh-workbuddy-connect/...` | 写死在 `lib/index.js` / `lib/client.js` 里的旧字符串常量，**不改**，否则界面调不通后端 |
 | **用户设置存储键 / locale 命名空间** | 旧值（如 `settings.workbuddy`） | **不改**，保住升级前的设置与偏好 |
 
-一句话：**凡 DSH 用来查找/认领插件的地方，包名统一为 `dsh-workbuddy-connect-plus`；写死的 HTTP 路由与用户存档键保留旧值。** 1.0.x 及更早版本把补丁 `name` 写成旧包名，只在「装的就是同名旧包」时能用；从旧版升级请先 `remove` 旧包再装 1.1.0。
+一句话：**凡 DSH 用来查找/认领插件的地方，包名统一为 `dsh-workbuddy-connect-plus`；写死的 HTTP 路由与用户存档键保留旧值。** 1.0.x 及更早版本把补丁 `name` 写成旧包名，只在「装的就是同名旧包」时能用；从旧版升级请先 `remove` 旧包再装 1.2.0。
 
 ## 前置条件
 
 | 项 | 要求 |
 |---|---|
-| DSH 内核 | `0.2.1-rc.2` ~ `0.4.x`（`1.0.0` 在桌面端 `0.2.2-rc.5` 实测通过；`1.1.0` 已在 `0.4.0-rc.1` 桌面端安装并激活，文本/图片链路由本地 0.4 真实适配器验证，真实账号对话待实测） |
+| DSH 内核 | `0.2.1-rc.2` ~ `0.4.x`（`1.2.0` 已在桌面端 `0.4.0-rc.2` 安装并激活：14 项冒烟 + 7 项上下文桥接测试通过；真实 WorkBuddy 账号对话需消耗积分，未在自动测试中执行） |
 | Node | `^22.19.0 || >=24.0.0`（桌面端自带 24.22.3） |
 | WorkBuddy | 本机已安装并登录（国内版或 WorkBuddy AI，两版可共存） |
 
@@ -132,9 +133,12 @@ Select-String -Path "$pkg\lib\index.js" -Pattern "imageTargetBytes"
 
 # 0.4 图片请求预算字段（1.1.0 起，应当全部搜得到）
 Select-String -Path "$pkg\lib\index.js" -Pattern "requestImageBudgetCount"
+
+# 回环上下文桥接修复（1.2.0 起）
+Select-String -Path "$pkg\lib\index.js" -Pattern "attachRequestContext"
 ```
 
-四条都搜得到，才是包含 0.4 适配的完整版。
+五条都搜得到，才是包含 0.4 适配与长会话修复的完整版。
 
 **1.0.0 的 11128 处理做了哪些强化**（对比 local.3）：
 
@@ -147,6 +151,19 @@ Select-String -Path "$pkg\lib\index.js" -Pattern "requestImageBudgetCount"
 
 **安全边界**：只改 `system` / `developer` / `assistant` 的 `content`，
 **绝不碰 `tool` 消息与 `tool_calls`** —— 工具返回结果和调用参数必须保持原样。
+
+### 1.2.0 改了什么（长会话 / 大上下文归属修复）
+
+- **现象**：在长会话里用 WorkBuddy 模型（`workbuddy/...` 或 `workbuddy-ai/...`），请求在体量变大后失败。国内版报 `400`，上游错误体是上下文压缩中间层（billion-context）的 `422 bili_gate_oversize_refusal_unattributed_bytes`（请求体超过 8 MiB 且未被归属到任何受管会话）；国际版表现为 `stream idle timeout after 300000ms`。
+- **根因**：WorkBuddy 插件的模型适配器（`PiAiAdapter`）发请求时，要先经过插件自己的本地回环 `127.0.0.1` 中转（shim，`POST /v1/chat/completions`），再由它 `fetch` 真正的 WorkBuddy 网关。DSH 的请求归属信息存在 `AsyncLocalStorage` 里（DSH 的 initiator 与中间层的 dispatch scope），而回环 HTTP 处理器在 socket 事件里运行、拿不到发起会话的异步上下文，于是上游 `fetch` 被中间层当成「无主的裸请求」——大请求被直接拒绝，国际版则因未经压缩代理直连而超时。小会话的请求体没到阈值，所以看起来「有时正常」。
+- **修法**（`lib/index.js`）：
+  - `createWorkBuddyAdapter` 把 `prepareHeaders` 传给 `WorkBuddyPiAiAdapter`（DSH 0.4 `PiAiAdapter` 自带选项）；该回调在发起请求的异步上下文里执行，调用 `shim.attachRequestContext(headers)` 生成 24 字节随机一次性令牌、用 `AsyncLocalStorage.snapshot()` 保存当时的异步上下文，并把令牌放进仅在本机回环使用的请求头 `x-workbuddy-local-context`。
+  - shim 的 HTTP 处理器用 `takeRequestContext(req)` 一次性取出并删除令牌对应的快照，在快照上下文里执行 `handle(req, res)`；后续 `client.chatStream` 的上游 `fetch` 自然继承了发起会话的异步上下文，中间层重新能归属到原会话。
+  - 令牌 2 分钟过期、最多 128 条、用完即删（重放/伪造令牌只按普通请求处理，不影响功能）；不记录任何账号凭据或对话内容。
+  - **兼容**：旧版 DSH 的 `PiAiAdapter` 不认 `prepareHeaders` 时直接忽略，回退到原来的行为；`attachRequestContext` 不存在时适配器也不注入该选项。
+- **本地验证**：
+  - `tools/test-context-bridge.mjs` **7/7 通过**：驱动真实插件模块 + 真实 DSH 0.4 `PiAiAdapter` + pi-ai 1.3.0，用桩上游客户端确认 `initiator` 与中间层 `dispatch scope` 两个 `AsyncLocalStorage` 都穿过回环恢复；一次性令牌重放/伪造会退回无上下文；三个并发会话各自看到自己的上下文；无 `prepareHeaders` 的旧路径仍正常。**离线桩验证，未在自动测试中调用真实 WorkBuddy 账号。**
+  - `tools/smoke-040-pi-ai.mjs` **14/14 通过**（文本流、带图流、真实 0.4 适配器、真实插件模块导入、包身份与诊断版本 `1.2.0`）。
 
 ### 1.1.0 改了什么（DSH 0.4 兼容）
 

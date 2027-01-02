@@ -20,6 +20,7 @@
 | **`0.7.9-local.3`** | + 国内版提示词补丁内嵌 | ✅ | ✅ | ✅ |
 | **`1.0.0`** | + 11128 处理全面升级（前缀匹配 / 18 条规则 / 中性开头自愈） | ✅✅ | ✅ | ✅ |
 | **`1.1.0`** | + DSH 0.4 兼容：门禁上限放宽到 `<0.5.0-0>`，补齐图片请求预算字段（修复带图请求 `NaN`），包身份对齐到安装包名（修复宿主/前端无法加载） | ✅✅ | ✅ | ✅（扩到 0.4.x） |
+| **`1.2.0`** | + 修复长会话/大上下文下 WorkBuddy 请求被中间层判为「无主」拒绝：回环 shim 用 `AsyncLocalStorage.snapshot()` 桥接 DSH 会话归属上下文；诊断版本号 1.2.0 | ✅✅ | ✅ | ✅（扩到 0.4.x） |
 
 ---
 
@@ -180,13 +181,46 @@ WorkBuddy **国内版网关**（`https://copilot.tencent.com/v2/chat/completions
 
 ---
 
+## 1.2.0（2027-01-02）
+
+**修复长会话 / 大上下文下 WorkBuddy 模型请求被误判为「无主」而拒绝。**
+
+### 根因
+
+- WorkBuddy 适配器（`PiAiAdapter`）不是直接访问网关：它先打到插件的本地回环 shim（`127.0.0.1:<随机端口>/v1/chat/completions`），再由 shim 里的 `WorkBuddyUpstreamClient.chatStream()` 用全局 `fetch` 访问 WorkBuddy 上游。
+- DSH 0.4 的 `llm/stream` 与上下文压缩中间层 billion-context 用 `AsyncLocalStorage` 传递会话归属：billion-context 在 `llm/stream` 外层 `dispatchScope.run(scope, ...)`，其拦截器 `attributionOf(ctx)` 先看 `dispatchScope.getStore()`，没有再看 `ctx.agents.currentInitiator()?.session?.id`。
+- 回环 HTTP 的 `createServer((req,res)=>...)` 回调在 socket 事件里运行，**不在**发起请求的异步上下文内；shim 里 await 后的上游 `fetch` 既无 dispatch scope 也读不到 initiator，被 billion-context 判为无主裸请求：请求体超过 8 MiB 时被直接 422 `bili_gate_oversize_refusal_unattributed_bytes`（插件把它包成 `400 workbuddy upstream client (http 422)`），小体量会话放行；国际版 `workbuddy-ai` 则未经中间层压缩直连，最终 `stream idle timeout after 300000ms`。这正是「月重置后能用积分了但一用就坏」的表象。
+
+### 改法（`lib/index.js`，+56 −1 行）
+
+1. `createWorkBuddyAdapter`：若 `shim.attachRequestContext` 存在，构造 `prepareHeaders(request, headers) { shim.attachRequestContext(headers); return headers; }` 并传给 `WorkBuddyPiAiAdapter` 的 `PiAiAdapterOptions`（DSH 0.4 的 `PiAiAdapter` 在 `streamWithSnapshot` 内、`profileOptions` 之前调用 `prepareHeaders`，仍在 `dispatchScope.run` 的迭代里）。
+2. `createWorkBuddyShim`：新增 `requestContexts` Map 与随机一次性令牌（24 字节 base64url，2 分钟 TTL，上限 128 条，用完即删）：
+   - `attachRequestContext(headers)` 在调用方异步上下文内 `AsyncLocalStorage.snapshot()`，把快照按令牌存 Map，令牌写入 `x-workbuddy-local-context` 请求头（只发往插件自己的回环地址）。
+   - `takeRequestContext(req)` 读取并立即删除令牌，过期或未知令牌返回 `undefined`。
+   - `createServer` 回调：拿到快照则 `run(() => handle(req, res))`，异常走原有 `writeOpenAIError`；拿不到则走原 `handle(req, res)`。`close()` 清空 Map。
+3. 旧版 DSH 的 `PiAiAdapter` 忽略 `prepareHeaders`（或没有 `attachRequestContext`），自动退回原路径；不影响旧版插件逻辑与账号凭据。令牌只在本进程内存中，不记录对话内容与凭据。
+
+### 验证
+
+- `tools/test-context-bridge.mjs`：**7/7 通过**。加载真实 `repo/lib/index.js` + 真实 DSH 0.4 `PiAiAdapter` + pi-ai 1.3.0，桩上游客户端记录 `AsyncLocalStorage`：
+  - `attachRequestContext` 写出 32 字符随机令牌头；
+  - 直接用该令牌请求 shim，`client.chatStream` 里同时看到 `initiator={sessionId}` 与 `dispatch={sid}`；
+  - 重放同一令牌不再恢复上下文（一次性）；伪造令牌被忽略且仍 200；
+  - 走真实 `createWorkBuddyAdapter` 的完整流，SSE 文本 `BRIDGE_OK` 返回，桩里两个 store 与发起会话一致；
+  - 三个并发会话各自保持自己的上下文（无串线）；
+  - 不带 `prepareHeaders` 的普通 `PiAiAdapter` 仍可用、不会凭空造上下文。
+- `tools/smoke-040-pi-ai.mjs`：**14/14 通过**（含版本升到 1.2.0、诊断版本两处等于包版本）。真实适配器文本流、带图流、真实插件模块导入全部保持通过。
+- **边界**：上述为离线验证（不消耗 WorkBuddy 积分、不访问真实账号）；真实账号的长会话效果需用户实测确认。
+
+---
+
 ## 维护说明
 
 - 本包**不含 TypeScript 源码**（上游 npm tarball 只发 `lib/` 编译产物），所有改动都是直接作用于 `lib/*.js` 的文本补丁
 - 补丁脚本（幂等，可重复执行）：
   - 图片接口：`patch-image-target.mjs`
   - CN 提示词：`patch-cn-prompt.mjs`
-- 发新版时同步两处 `WORKBUDDY_CONNECT_VERSION`（`lib/host-heartbeat-SJaZ33tR.js`、`lib/client.js`）与 `package.json` 的 `version`，并运行 `tools/verify-installed-1.1.0.mjs`（路径按版本改参数即可）与 `tools/smoke-040-pi-ai.mjs`。
+- 发新版时同步两处 `WORKBUDDY_CONNECT_VERSION`（`lib/host-heartbeat-SJaZ33tR.js`、`lib/client.js`）与 `package.json` 的 `version`，并运行 `tools/verify-installed-1.1.0.mjs`（路径按版本改参数即可）、`tools/smoke-040-pi-ai.mjs` 与 `tools/test-context-bridge.mjs`。
 - **上游若重新发版**，先对照 `withLegacyImageBudget` 与提示词改写是否已被官方修好，再决定是否保留本补丁
 
 ## 许可

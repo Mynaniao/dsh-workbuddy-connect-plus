@@ -16,6 +16,7 @@ English | [中文](./README.md)
 | 3 | **CN-gateway 11128 mitigation** (18 rewrite rules, case-insensitive prefix matching, neutral-head self-healing, also scans `assistant` history) | The CN gateway returns `400 / code 11128` when a system prompt *starts with* a blocked phrase |
 | 4 | **DSH 0.4 image-budget profile completed** (1.1.0: `requestImageBudgetCount: 20`, `maxRequestImages: 50`, `imageOffloadCountQuantum: 10`, `maxImageBytes: 1048576`) | DSH 0.4's `resolveImageRequestBudget` reads these fields. Without `requestImageBudgetCount`, the per-image byte target evaluates to `NaN`, so any image request fails the budget check. The values match the DSH 0.4.0-rc.1 defaults |
 | 5 | **Package identity aligned for DSH 0.4** (1.1.0: `cordis.patch.yml` `name`, client module registration id, `BUNDLE_NAME`, settings bundle-config key, `dsh.profileName`, diagnostics version) | DSH 0.4 imports the host entry by the patch `name` and indexes client modules by the installed package name. The old values made 0.4 fail with `Cannot find package 'dsh-workbuddy-connect'` or refuse to claim the client module. Hard-coded HTTP routes (`/plugins/dsh-workbuddy-connect/*`) and saved preference keys stay unchanged |
+| 6 | **Async-context attribution preserved across the loopback shim** (1.2.0: `AsyncLocalStorage.snapshot()` bridged via a one-time local header) | In large sessions the request leaves the plugin's `PiAiAdapter`, crosses the plugin's own `127.0.0.1` shim, and is finally fetched upstream. The HTTP handler runs outside the caller's async context, so billion-context's attribution gate saw the upstream fetch as unattributed and refused bodies over 8 MiB (`bili_gate_oversize_refusal_unattributed_bytes`); WorkBuddy AI instead timed out un-compressed. The snapshot restores the DSH initiator and dispatch scope into the shim handler |
 
 **Safe by construction**: only `system` / `developer` / `assistant` message `content` is rewritten.
 `tool` messages and `tool_calls` are **never touched** — tool results and arguments must stay byte-identical.
@@ -40,11 +41,11 @@ Install it from **Settings → Plugins → search `dsh-workbuddy-connect-plus` �
 
 1. Open the [npm page](https://www.npmjs.com/package/dsh-workbuddy-connect-plus)
 2. Click **Download tarball** on the right (direct link:
-   `https://registry.npmjs.org/dsh-workbuddy-connect-plus/-/dsh-workbuddy-connect-plus-1.1.0.tgz`; you can also install the local tarball under `build/1.1.0/`)
+   `https://registry.npmjs.org/dsh-workbuddy-connect-plus/-/dsh-workbuddy-connect-plus-1.2.0.tgz`; you can also install the local tarball under `build/1.2.0/`)
 3. Install from the local file:
 
 ```powershell
-dsh plugin --profile <your-profile> add "file:D:/downloads/dsh-workbuddy-connect-plus-1.1.0.tgz"
+dsh plugin --profile <your-profile> add "file:D:/downloads/dsh-workbuddy-connect-plus-1.2.0.tgz"
 ```
 
 In the Desktop app, use **Settings → Plugins → Install from local file** and pick the tarball.
@@ -53,7 +54,7 @@ In the Desktop app, use **Settings → Plugins → Install from local file** and
 
 ```powershell
 # pinned tag (stable)
-dsh plugin --profile <your-profile> add "github:Mynaniao/dsh-workbuddy-connect-plus#v1.1.0"
+dsh plugin --profile <your-profile> add "github:Mynaniao/dsh-workbuddy-connect-plus#v1.2.0"
 
 # or clone and link it if you want to modify the code
 git clone https://github.com/Mynaniao/dsh-workbuddy-connect-plus.git
@@ -65,13 +66,13 @@ dsh plugin --profile <your-profile> add "link:$PWD"
 
 | Channel | Version | Notes |
 |---|---|---|
-| **npm** | `1.1.0` (`latest`) | Recommended. Patches are baked in; DSH 0.4 compatible |
-| **GitHub Release** | [v1.1.0](https://github.com/Mynaniao/dsh-workbuddy-connect-plus/releases/tag/v1.1.0) | Same code as npm |
-| legacy | `1.0.0` / `0.7.9-local.3` | Historical only (version gate allows up to DSH 0.3.x) |
+| **npm** | `1.2.0` (`latest`) | Recommended. Patches are baked in; DSH 0.4 compatible |
+| **GitHub Release** | [v1.2.0](https://github.com/Mynaniao/dsh-workbuddy-connect-plus/releases/tag/v1.2.0) | Same code as npm |
+| legacy | `1.1.0` / `1.0.0` / `0.7.9-local.3` | Historical only |
 
 > **About `0.0.0-stage` in the npm version list**: it is a placeholder left over from npm indexing and
 > cannot be removed (a bypass-2FA granular token is not allowed to). It does **not** affect installs —
-> `latest` now points at `1.1.0`; older versions such as `1.0.0` and `1.0.1` remain in the version list.
+> `latest` now points at `1.2.0`; older versions such as `1.1.0` and `1.0.0` remain in the version list.
 
 **A full restart of DSH is required after installing** (host-side code loads only at startup).
 
@@ -85,9 +86,17 @@ Select-String -Path "$pkg\lib\host-heartbeat-*.js" -Pattern "sanitizeCnSystemMes
 Select-String -Path "$pkg\lib\host-heartbeat-*.js" -Pattern "CN_BLOCKED_RULES_V6"
 Select-String -Path "$pkg\lib\index.js"              -Pattern "imageTargetBytes"
 Select-String -Path "$pkg\lib\index.js"              -Pattern "requestImageBudgetCount"
+Select-String -Path "$pkg\lib\index.js"              -Pattern "attachRequestContext"   # 1.2.0+
 ```
 
-All four must match.
+All five must match on 1.2.0.
+
+### What changed in 1.2.0 (large-session attribution fix)
+
+- **Symptom**: WorkBuddy models (`workbuddy/...` or `workbuddy-ai/...`) failed once a conversation grew large. CN returned `400` wrapping billion-context's `422 bili_gate_oversize_refusal_unattributed_bytes` (request body over the 8 MiB silent-direct ceiling and not attributed to a managed session); WorkBuddy AI failed with `stream idle timeout after 300000ms`.
+- **Root cause**: the WorkBuddy adapter (`PiAiAdapter`) sends the model request through the plugin's own loopback shim (`127.0.0.1`, `POST /v1/chat/completions`), which then performs the real upstream `fetch`. DSH keeps session attribution in `AsyncLocalStorage` (DSH's initiator plus billion-context's dispatch scope), but the shim's HTTP handler is invoked from a socket event outside that async context, so the upstream fetch looked unattributed. Small sessions never crossed the gate threshold, which made the failure look intermittent.
+- **Fix** (`lib/index.js`): `createWorkBuddyAdapter` passes `prepareHeaders` to `WorkBuddyPiAiAdapter` (a DSH 0.4 `PiAiAdapter` option). It runs inside the caller's async context and calls `shim.attachRequestContext(headers)`, which stores `AsyncLocalStorage.snapshot()` under a random 24-byte one-time token in a header sent only to the loopback shim (`x-workbuddy-local-context`). The shim handler consumes the token and runs `handle(req, res)` inside the snapshot, so `client.chatStream`'s upstream fetch inherits the originating session's async context. Tokens expire after 2 minutes, hold at most 128 entries, are deleted on first use, and carry no credentials or conversation content. Older DSH adapters without `prepareHeaders` simply fall back to the previous path.
+- **Tests**: `tools/test-context-bridge.mjs` **7/7** (real plugin module + real DSH 0.4 `PiAiAdapter` + pi-ai 1.3.0; stub upstream client confirms both the initiator and dispatch-scope stores survive the loopback hop, one-time/unknown tokens fall back safely, three concurrent sessions stay isolated, and the plain path without `prepareHeaders` still works) and `tools/smoke-040-pi-ai.mjs` **14/14**. These are offline tests; no real WorkBuddy account call (which spends credits) is made by the automated suites.
 
 ### What changed in 1.1.0 (DSH 0.4 compatibility)
 
@@ -97,7 +106,7 @@ All four must match.
 - The adapter profile now carries the full image-request budget (`requestImageBudgetCount`, `maxRequestImages`, `imageOffloadCountQuantum`, `maxImageBytes`), so DSH 0.4's `resolveImageRequestBudget` no longer computes `NaN`. Measured on 0.4.0-rc.1 with a 4000×3000 image: `{"width":2000,"height":1500,"maxImageBytes":786432,"imageTargetBytes":786432}`.
 - The bundled `@earendil-works/pi-ai` stays at `1.3.0`; the real DSH 0.4 `PiAiAdapter` drove it successfully through the host's 1.11.0 `ModelsImpl`. The local smoke test (`tools/smoke-040-pi-ai.mjs`) passed 14/14: plain-text streaming, image streaming (`data:image/png;base64,...` reached the upstream endpoint), importing the built `lib/index.js` against the unpacked 0.4 host packages, and the static package-identity contract.
 
-Installed check on DSH 0.4.0-rc.1 (desktop profile): `plugin_manager` reported `application: "applied"` with no warnings; the running host wrote `.dsh/.workbuddy-host-heartbeat.json`; the bundled `status` CLI reported `signed-in` and `hostBundle: "running"` for both `workbuddy` (CN) and `workbuddy-ai`, and refreshed the live model catalogs. A real-account conversation (which spends WorkBuddy credits) has not been run yet.
+Installed check on the desktop app (DSH 0.4.0-rc.2, desktop profile): 1.2.0 reports `application: "applied"` with no warnings, the installed bytes match the repo, and the bundled `status` CLI reports `hostBundle: "running"` with diagnostics version `1.2.0`. A real-account conversation (which spends WorkBuddy credits) is not part of the automated verification.
 
 ## Naming note
 
@@ -111,7 +120,7 @@ Installed check on DSH 0.4.0-rc.1 (desktop profile): `plugin_manager` reported `
 | **Internal HTTP route prefix** | `/plugins/dsh-workbuddy-connect/...` | Legacy string constants hard-coded in `lib/index.js` and `lib/client.js`; deliberately **not renamed**, otherwise the UI cannot reach the host |
 | **Stored user preference keys / locale namespaces** | legacy values (e.g. `settings.workbuddy`) | Deliberately **unchanged** so settings survive the upgrade |
 
-In short: **everywhere DSH looks up or claims the package, the name is `dsh-workbuddy-connect-plus`; hard-coded HTTP routes and saved preference keys keep their legacy values.** Versions up to 1.0.x wrote the old package name into the patch `name`, which only worked when the installed package had that same name. To upgrade from an older build, `remove` it first and then install 1.1.0.
+In short: **everywhere DSH looks up or claims the package, the name is `dsh-workbuddy-connect-plus`; hard-coded HTTP routes and saved preference keys keep their legacy values.** Versions up to 1.0.x wrote the old package name into the patch `name`, which only worked when the installed package had that same name. To upgrade from an older build, `remove` it first and then install 1.2.0.
 
 ---
 
